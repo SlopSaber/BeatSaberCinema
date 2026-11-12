@@ -1,4 +1,5 @@
 using System.IO;
+using BeatSaberMarkupLanguage;
 using BS_Utils.Utilities;
 using IPA;
 using IPA.Config.Stores;
@@ -6,6 +7,7 @@ using IPA.Logging;
 using IPA.Utilities;
 using JetBrains.Annotations;
 using SongCore;
+using UnityEngine.SceneManagement;
 using Zenject;
 using Config = IPA.Config.Config;
 
@@ -19,6 +21,7 @@ namespace BeatSaberCinema
 		private HarmonyPatchController? _harmonyPatchController;
 		private static bool _enabled;
 		private static bool _filterAdded;
+		internal static bool IsEnabled => _enabled;
 
 		internal static DiContainer menuContainer = null!;
 		internal static DiContainer gameCoreContainer = null!;
@@ -49,7 +52,9 @@ namespace BeatSaberCinema
 
 		private static void OnMenuSceneLoadedFresh(ScenesTransitionSetupData scenesTransition)
 		{
+			if (!_enabled) return;
 			PlaybackController.Create();
+			if (PlaybackController.Instance != null) PlaybackController.Instance.Resume();
 
 			if (VideoMenu.Instance != null)
 			{
@@ -60,6 +65,23 @@ namespace BeatSaberCinema
 			SettingsUI.CreateMenu();
 			SongPreviewPlayerController.Init();
 			AddBetterSongListFilter();
+		}
+
+		internal static void TryRestoreMenu()
+		{
+			if (!_enabled || VideoMenu.Instance != null || PlaybackController.Instance == null || !PlaybackController.Instance.IsInMenu ||
+				SceneManager.GetActiveScene().name != BS_Utils.SceneNames.Menu) return;
+			var container = BeatSaberUI.DiContainer;
+			if (container == null || container.IsInstalling) return;
+			var menu = container.TryResolve<MainFlowCoordinator>();
+			if (menu == null || !menu.gameObject.scene.IsValid() || !menu.gameObject.scene.isLoaded) return;
+			menuContainer = container;
+			OnMenuSceneLoadedFresh(null!);
+			var detail = container.TryResolve<StandardLevelDetailViewController>();
+			if (detail != null && detail.isActiveAndEnabled && detail.isActivated && detail.gameObject.scene.IsValid() && detail.gameObject.scene.isLoaded)
+			{
+				VideoMenu.Instance?.HandleDidSelectLevel(detail.beatmapLevel);
+			}
 		}
 
 		[OnEnable]
@@ -83,6 +105,9 @@ namespace BeatSaberCinema
 			{
 				Loader.SongsLoadedEvent += VideoLoader.IndexMaps;
 			}
+
+			if (PlaybackController.Instance != null) PlaybackController.Instance.Resume();
+			TryRestoreMenu();
 		}
 
 		[OnDisable]
@@ -90,15 +115,13 @@ namespace BeatSaberCinema
 		public void OnDisable()
 		{
 			Enabled = false;
+			if (PlaybackController.Instance != null) PlaybackController.Instance.Suspend();
 			ScreenShaderKeywords.Disable();
 			BSEvents.lateMenuSceneLoadedFresh -= OnMenuSceneLoadedFresh;
 			Loader.SongsLoadedEvent -= VideoLoader.IndexMaps;
 			RemoveHarmonyPatches();
 			_harmonyPatchController = null;
 			SettingsUI.RemoveMenu();
-
-			//TODO Destroying and re-creating the PlaybackController messes up the VideoMenu without any exceptions in the log. Investigate.
-			//PlaybackController.Destroy();
 
 			VideoMenu.RemoveTab();
 			EnvironmentController.Disable();

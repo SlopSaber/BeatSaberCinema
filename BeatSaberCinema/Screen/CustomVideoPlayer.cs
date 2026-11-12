@@ -228,6 +228,8 @@ namespace BeatSaberCinema
 
 		private void FirstFrameReady(VideoPlayer player, long frame)
 		{
+			player.frameReady -= FirstFrameReady;
+			if (player != Player || !_firstFrameStopwatch.IsRunning || !Plugin.Enabled) return;
 			//This is done because the video screen material needs to be set to white, otherwise no video would be visible.
 			//When no video is playing, we want it to be black though to not blind the user.
 			//If we set the white color when calling Play(), a few frames of white screen are still visible.
@@ -238,7 +240,6 @@ namespace BeatSaberCinema
 			Log.Debug("Delay from Play() to first frame: "+_firstFrameStopwatch.ElapsedMilliseconds+" ms");
 			_firstFrameStopwatch.Reset();
 			screenController.SetAspectRatio(GetVideoAspectRatio());
-			Player.frameReady -= FirstFrameReady;
 		}
 
 		public void SetBrightness(float brightness)
@@ -324,8 +325,15 @@ namespace BeatSaberCinema
 			_firstFrameStopwatch.Reset();
 		}
 
+		internal void RetireFirstFrame()
+		{
+			_firstFrameStopwatch.Reset();
+			Player.frameReady -= FirstFrameReady;
+		}
+
 		public void Stop()
 		{
+			RetireFirstFrame();
 			Log.Debug("Stopping playback");
 			Player.Stop();
 			stopped?.Invoke();

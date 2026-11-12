@@ -34,6 +34,76 @@ namespace BeatSaberCinema
 		private DateTime _audioSourceStartTime;
 		private float _offsetAfterPrepare;
 		private Stopwatch? _playbackDelayStopwatch;
+		private bool _suspended;
+		private int _workRevision;
+		private int _previewRevision;
+		private VideoPlayer.EventHandler? _prepareCompletedHandler;
+		private VideoPlayer.FrameReadyEventHandler? _configChangedFrameReadyHandler;
+		private VideoPlayer.FrameReadyEventHandler? _resyncFrameReadyHandler;
+		private AudioSource? _resyncAudioSource;
+		private CoroutineStarter? _menuSetupOwner;
+		private Coroutine? _menuSetupCoroutine;
+		private int _menuRevision;
+
+		internal bool IsInMenu => _activeScene == Scene.Menu;
+		private bool CanPlay => this != null && !_suspended && Plugin.Enabled && VideoPlayer != null;
+
+		private bool IsCurrentWork(int revision, BeatmapLevel? level, VideoConfig? config)
+		{
+			return CanPlay && revision == _workRevision && ReferenceEquals(level, _currentLevel) && ReferenceEquals(config, VideoConfig);
+		}
+
+		private void RetirePendingWork()
+		{
+			_workRevision++;
+			_previewRevision++;
+			StopPlaybackCoroutines();
+			_playbackDelayStopwatch?.Reset();
+			_offsetAfterPrepare = 0;
+			if (VideoPlayer == null) return;
+			var player = VideoPlayer.Player;
+			player.prepareCompleted -= _prepareCompletedHandler;
+			player.frameReady -= _configChangedFrameReadyHandler;
+			player.frameReady -= _resyncFrameReadyHandler;
+			_prepareCompletedHandler = null;
+			_configChangedFrameReadyHandler = null;
+			_resyncFrameReadyHandler = null;
+			if (_activeScene == Scene.Menu && _resyncAudioSource != null && ReferenceEquals(_resyncAudioSource, _activeAudioSource))
+			{
+				_resyncAudioSource.UnPause();
+			}
+			_resyncAudioSource = null;
+			VideoPlayer.IsSyncing = false;
+		}
+
+		private void StopPlaybackCoroutines()
+		{
+			_prepareVideoCoroutine = null;
+			StopAllCoroutines();
+		}
+
+		internal void Suspend()
+		{
+			_suspended = true;
+			StopMenuSetup();
+			RetirePendingWork();
+			_previewWaitingForVideoPlayer = true;
+			_previewWaitingForPreviewPlayer = true;
+			StopPreview(true);
+			SetAudioSourcePanning(0f);
+			if (VideoPlayer == null) return;
+			VideoPlayer.IsSyncing = false;
+			VideoPlayer.PanStereo = 0f;
+			VideoPlayer.Mute();
+			VideoPlayer.Stop();
+			VideoPlayer.Hide();
+			_activeAudioSource = null;
+		}
+
+		internal void Resume()
+		{
+			_suspended = false;
+		}
 
 		public VideoConfig? VideoConfig { get; private set; }
 
@@ -80,7 +150,6 @@ namespace BeatSaberCinema
 			BSEvents.lateMenuSceneLoadedFresh += OnMenuSceneLoadedFresh;
 			BSEvents.menuSceneLoaded += OnMenuSceneLoaded;
 			VideoLoader.ConfigChanged += OnConfigChanged;
-			VideoPlayer.Player.prepareCompleted += OnPrepareComplete;
 			Events.DifficultySelected += DifficultySelected;
 			DontDestroyOnLoad(gameObject);
 
@@ -90,7 +159,10 @@ namespace BeatSaberCinema
 
 		private void OnDestroy()
 		{
-			VideoPlayer.Player.frameReady -= FrameReady;
+			_suspended = true;
+			StopMenuSetup();
+			RetirePendingWork();
+			if (VideoPlayer != null) VideoPlayer.Player.frameReady -= FrameReady;
 			BSEvents.gameSceneActive -= GameSceneActive;
 			BSEvents.gameSceneLoaded -= GameSceneLoaded;
 			BSEvents.songPaused -= PauseVideo;
@@ -98,13 +170,13 @@ namespace BeatSaberCinema
 			BSEvents.lateMenuSceneLoadedFresh -= OnMenuSceneLoadedFresh;
 			BSEvents.menuSceneLoaded -= OnMenuSceneLoaded;
 			VideoLoader.ConfigChanged -= OnConfigChanged;
-			VideoPlayer.Player.prepareCompleted -= OnPrepareComplete;
 			Events.DifficultySelected -= DifficultySelected;
+			if (ReferenceEquals(Instance, this)) Instance = null!;
 		}
 
 		public void PauseVideo()
 		{
-			StopAllCoroutines();
+			StopPlaybackCoroutines();
 			if (VideoPlayer.IsPlaying && VideoConfig != null)
 			{
 				VideoPlayer.Pause();
@@ -113,7 +185,7 @@ namespace BeatSaberCinema
 
 		public void ResumeVideo()
 		{
-			if (!Plugin.Enabled || VideoPlayer.IsPlaying || VideoConfig == null || !VideoConfig.IsPlayable || (VideoPlayer.VideoEnded && VideoConfig.loop != true))
+			if (!CanPlay || VideoPlayer.IsPlaying || VideoConfig == null || !VideoConfig.IsPlayable || (VideoPlayer.VideoEnded && VideoConfig.loop != true))
 			{
 				return;
 			}
@@ -121,6 +193,12 @@ namespace BeatSaberCinema
 			var referenceTime = GetReferenceTime();
 			if (referenceTime > 0)
 			{
+				if (VideoPlayer.Url != VideoConfig.VideoPath)
+				{
+					StartCoroutine(PlayVideoAfterAudioSourceCoroutine(IsPreviewPlaying));
+					return;
+				}
+				if (!VideoPlayer.IsPrepared) BindPrepareCompletion(VideoConfig, VideoPlayer.Url, false);
 				VideoPlayer.Play();
 			}
 			else if (_playbackDelayStopwatch is { IsRunning: false })
@@ -131,23 +209,43 @@ namespace BeatSaberCinema
 
 		public void ApplyOffset(int offset)
 		{
-			if (!VideoPlayer.IsPlaying || _activeAudioSource == null)
+			if (!CanPlay || !VideoPlayer.IsPlaying || _activeAudioSource == null)
 			{
 				return;
 			}
 
 			//Pause the preview audio source and start seeking. Audio Source will be re-enabled after video player draws its next frame
 			VideoPlayer.IsSyncing = true;
+			var audioSource = _activeAudioSource;
+			_resyncAudioSource = audioSource;
 			_activeAudioSource.Pause();
 
 			ResyncVideo();
-			VideoPlayer.Player.frameReady += PlayerStartedAfterResync;
+			var revision = _workRevision;
+			var level = _currentLevel;
+			var config = VideoConfig;
+			var path = VideoPlayer.Url;
+			VideoPlayer.Player.frameReady -= _resyncFrameReadyHandler;
+			VideoPlayer.FrameReadyEventHandler handler = null!;
+			handler = (player, frame) =>
+			{
+				player.frameReady -= handler;
+				if (!ReferenceEquals(_resyncFrameReadyHandler, handler)) return;
+				_resyncFrameReadyHandler = null;
+				if (IsCurrentWork(revision, level, config) && player == VideoPlayer.Player && VideoPlayer.Url == path &&
+					ReferenceEquals(audioSource, _activeAudioSource) && ReferenceEquals(audioSource, _resyncAudioSource))
+				{
+					_resyncAudioSource = null;
+					PlayerStartedAfterResync(player, frame);
+				}
+			};
+			_resyncFrameReadyHandler = handler;
+			VideoPlayer.Player.frameReady += handler;
 			Log.Debug("Applying offset: "+offset);
 		}
 
 		private void PlayerStartedAfterResync(VideoPlayer player, long frame)
 		{
-			VideoPlayer.Player.frameReady -= PlayerStartedAfterResync;
 			if (_activeAudioSource == null)
 			{
 				Log.Warn("Active audio source was null in frame ready after resync");
@@ -183,7 +281,7 @@ namespace BeatSaberCinema
 
 		public void ResyncVideo(float? referenceTime = null, float? playbackSpeed = null)
 		{
-			if (_activeAudioSource == null || VideoConfig == null || !VideoConfig.IsPlayable)
+			if (!CanPlay || _activeAudioSource == null || VideoConfig == null || !VideoConfig.IsPlayable)
 			{
 				return;
 			}
@@ -193,7 +291,7 @@ namespace BeatSaberCinema
 			if (newTime < 0)
 			{
 				VideoPlayer.Hide();
-				StopAllCoroutines();
+				StopPlaybackCoroutines();
 				StartCoroutine(PlayVideoDelayedCoroutine(-newTime));
 			}
 			else if (newTime > VideoPlayer.VideoDuration && VideoPlayer.VideoDuration > 0)
@@ -215,7 +313,7 @@ namespace BeatSaberCinema
 
 		public void FrameReady(VideoPlayer videoPlayer, long frame)
 		{
-			if (_activeAudioSource == null || VideoConfig == null)
+			if (!CanPlay || _activeAudioSource == null || VideoConfig == null)
 			{
 				return;
 			}
@@ -312,6 +410,7 @@ namespace BeatSaberCinema
 
 		public async void StartPreview()
 		{
+			if (!CanPlay) return;
 			if (VideoConfig == null || _currentLevel == null)
 			{
 				Log.Warn("No video or level selected in OnPreviewAction");
@@ -326,6 +425,11 @@ namespace BeatSaberCinema
 			{
 				Log.Debug("Starting preview");
 				IsPreviewPlaying = true;
+				var revision = _workRevision;
+				var previewRevision = ++_previewRevision;
+				var level = _currentLevel;
+				var config = VideoConfig;
+				var previewPlayer = SongPreviewPlayerController.SongPreviewPlayer;
 
 				if (VideoPlayer.IsPlaying)
 				{
@@ -344,19 +448,22 @@ namespace BeatSaberCinema
 					startTime = -VideoConfig.GetOffsetInSec();
 				}
 
-				if (SongPreviewPlayerController.SongPreviewPlayer == null)
+				if (previewPlayer == null)
 				{
 					Log.Error("Failed to get reference to SongPreviewPlayer during preview");
+					IsPreviewPlaying = false;
 					return;
 				}
 
 				try
 				{
 					Log.Debug($"Preview start time: {startTime}, offset: {VideoConfig.GetOffsetInSec()}");
-					var audioClip = await VideoLoader.GetAudioClipForLevel(_currentLevel);
+					var audioClip = await VideoLoader.GetAudioClipForLevel(level);
+					if (!IsCurrentWork(revision, level, config) || previewRevision != _previewRevision || !IsPreviewPlaying ||
+						previewPlayer == null || previewPlayer != SongPreviewPlayerController.SongPreviewPlayer) return;
 					if (audioClip != null)
 					{
-						SongPreviewPlayerController.SongPreviewPlayer.CrossfadeTo(audioClip, -5f, startTime, _currentLevel.songDuration, null);
+						previewPlayer.CrossfadeTo(audioClip, -5f, startTime, level.songDuration, null);
 					}
 					else
 					{
@@ -366,10 +473,11 @@ namespace BeatSaberCinema
 				catch (Exception e)
 				{
 					Log.Error(e);
-					IsPreviewPlaying = false;
+					if (IsCurrentWork(revision, level, config) && previewRevision == _previewRevision) IsPreviewPlaying = false;
 					return;
 				}
 
+				if (!IsCurrentWork(revision, level, config) || previewRevision != _previewRevision || !IsPreviewPlaying) return;
 				//+1.0 is hard right. only pan "mostly" right, because for some reason the video player audio doesn't
 				//pan hard left either. Also, it sounds a bit more comfortable.
 				SetAudioSourcePanning(0.9f);
@@ -381,22 +489,23 @@ namespace BeatSaberCinema
 
 		public void StopPreview(bool stopPreviewMusic)
 		{
+			_previewRevision++;
 			if (!IsPreviewPlaying)
 			{
 				return;
 			}
 			Log.Debug($"Stopping preview (stop audio source: {stopPreviewMusic}");
+			IsPreviewPlaying = false;
 
+			VideoPlayer.RetireFirstFrame();
 			VideoPlayer.FadeOut();
-			StopAllCoroutines();
+			StopPlaybackCoroutines();
 
 			if (stopPreviewMusic && SongPreviewPlayerController.SongPreviewPlayer != null)
 			{
 				SongPreviewPlayerController.SongPreviewPlayer.CrossfadeToDefault();
 				VideoPlayer.Mute();
 			}
-
-			IsPreviewPlaying = false;
 
 			SetAudioSourcePanning(0f); //0f is neutral
 			VideoPlayer.Mute();
@@ -406,36 +515,61 @@ namespace BeatSaberCinema
 
 		private void OnMenuSceneLoaded()
 		{
+			StopMenuSetup();
+			RetirePendingWork();
+			StopPreview(true);
 			Log.Debug("MenuSceneLoaded");
 			_activeScene = Scene.Menu;
 			VideoPlayer.Hide();
-			StopAllCoroutines();
+			StopPlaybackCoroutines();
 			_previewWaitingForPreviewPlayer = true;
 			gameObject.SetActive(true);
 			SceneChanged();
+			Plugin.TryRestoreMenu();
 		}
 
 		private void OnMenuSceneLoadedFresh(ScenesTransitionSetupData? scenesTransition)
 		{
 			OnMenuSceneLoaded();
-			if (_settingsManager == null)
+			if (_suspended || !Plugin.IsEnabled) return;
+			if (_settingsManager == null && (Plugin.menuContainer == null || Plugin.menuContainer.IsInstalling))
 			{
-				StartCoroutine(OnMenuSceneLoadedFreshCoroutine());
+				_menuSetupOwner = CoroutineStarter.Instance;
+				_menuSetupCoroutine = _menuSetupOwner.StartCoroutine(OnMenuSceneLoadedFreshCoroutine());
 			}
 			else
 			{
-				VideoPlayer.VolumeScale = _settingsManager.settings.audio.volume;
-	            VideoPlayer.screenController.OnGameSceneLoadedFresh();
+				InitializeMenuSettings();
 			}
+		}
+
+		private void InitializeMenuSettings()
+		{
+			_settingsManager ??= Plugin.menuContainer.Resolve<SettingsManager>();
+			VideoPlayer.VolumeScale = _settingsManager.settings.audio.volume;
+			VideoPlayer.screenController.OnGameSceneLoadedFresh();
 		}
 
 		private IEnumerator OnMenuSceneLoadedFreshCoroutine()
 		{
+			var revision = _menuRevision;
 			// ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-			yield return new WaitUntil(() => Plugin.menuContainer != null);
-			_settingsManager = Plugin.menuContainer.Resolve<SettingsManager>();
-			VideoPlayer.VolumeScale = _settingsManager.settings.audio.volume;
-			VideoPlayer.screenController.OnGameSceneLoadedFresh();
+			yield return new WaitUntil(() => this == null || revision != _menuRevision || _suspended || !Plugin.IsEnabled || !IsInMenu ||
+				(Plugin.menuContainer != null && !Plugin.menuContainer.IsInstalling));
+			if (this == null || _suspended || !Plugin.IsEnabled || !IsInMenu || revision != _menuRevision) yield break;
+			_menuSetupCoroutine = null;
+			_menuSetupOwner = null;
+			InitializeMenuSettings();
+		}
+
+		private void StopMenuSetup()
+		{
+			_menuRevision++;
+			var owner = _menuSetupOwner;
+			var coroutine = _menuSetupCoroutine;
+			_menuSetupOwner = null;
+			_menuSetupCoroutine = null;
+			if (owner != null && coroutine != null) owner.StopCoroutine(coroutine);
 		}
 
 		private void SceneChanged()
@@ -450,11 +584,15 @@ namespace BeatSaberCinema
 
 		internal void OnConfigChanged(VideoConfig? config, bool? reloadVideo)
 		{
+			if (!CanPlay) return;
+			RetirePendingWork();
+			StopPreview(true);
 			var previousVideoPath = VideoConfig?.VideoPath;
 			VideoConfig = config;
 
 			if (config == null)
 			{
+				VideoPlayer.Pause();
 				VideoPlayer.Hide();
 				return;
 			}
@@ -474,10 +612,9 @@ namespace BeatSaberCinema
 				ResyncVideo();
 			}
 
-			if (previousVideoPath != config.VideoPath || reloadVideo == true)
+			if (previousVideoPath != config.VideoPath || reloadVideo == true || !VideoPlayer.IsPrepared)
 			{
-				VideoPlayer.Player.prepareCompleted += ConfigChangedPrepareHandler;
-				PrepareVideo(config);
+				PrepareVideo(config, true);
 			}
 			else
 			{
@@ -503,20 +640,32 @@ namespace BeatSaberCinema
 
 		private void ConfigChangedPrepareHandler(VideoPlayer sender)
 		{
-			sender.prepareCompleted -= ConfigChangedPrepareHandler;
 			if (_activeScene == Scene.Menu || _activeAudioSource == null)
 			{
 				return;
 			}
 
-			sender.frameReady += ConfigChangedFrameReadyHandler;
+			var revision = _workRevision;
+			var level = _currentLevel;
+			var config = VideoConfig;
+			var path = VideoPlayer.Url;
+			sender.frameReady -= _configChangedFrameReadyHandler;
+			VideoPlayer.FrameReadyEventHandler handler = null!;
+			handler = (player, frame) =>
+			{
+				player.frameReady -= handler;
+				if (!ReferenceEquals(_configChangedFrameReadyHandler, handler)) return;
+				_configChangedFrameReadyHandler = null;
+				if (IsCurrentWork(revision, level, config) && player == VideoPlayer.Player && VideoPlayer.Url == path) ConfigChangedFrameReadyHandler(player, frame);
+			};
+			_configChangedFrameReadyHandler = handler;
+			sender.frameReady += handler;
 			PlayVideo(_lastKnownAudioSourceTime);
 		}
 
 		private void ConfigChangedFrameReadyHandler(VideoPlayer sender, long frameIdx)
 		{
 			Log.Debug("First frame after config change is ready");
-			sender.frameReady -= ConfigChangedFrameReadyHandler;
 			if (_activeAudioSource == null)
 			{
 				return;
@@ -533,17 +682,21 @@ namespace BeatSaberCinema
 
 		public void SetSelectedLevel(BeatmapLevel? level, VideoConfig? config)
 		{
+			RetirePendingWork();
+			StopPreview(true);
 			_previewWaitingForPreviewPlayer = true;
 			_previewWaitingForVideoPlayer = true;
 
 			_currentLevel = level;
 			VideoConfig = config;
+			if (!CanPlay) return;
 			Log.Debug($"Selected Level: {level?.levelID ?? "null"}");
 
 			if (VideoConfig == null)
 			{
+				VideoPlayer.Pause();
 				VideoPlayer.FadeOut();
-				StopAllCoroutines();
+				StopPlaybackCoroutines();
 				return;
 			}
 
@@ -562,9 +715,13 @@ namespace BeatSaberCinema
 				return;
 			}
 
+			var revision = _workRevision;
+			var level = _currentLevel;
+			var config = VideoConfig;
 			try
 			{
-				var coverSprite = await _currentLevel.previewMediaData.GetCoverSpriteAsync();
+				var coverSprite = await level.previewMediaData.GetCoverSpriteAsync();
+				if (!IsCurrentWork(revision, level, config) || coverSprite == null) return;
 				VideoPlayer.SetCoverTexture(coverSprite.texture);
 				VideoPlayer.FadeIn();
 			}
@@ -576,7 +733,7 @@ namespace BeatSaberCinema
 
 		private void DifficultySelected(ExtraSongDataArgs extraSongDataArgs)
 		{
-			if (VideoConfig == null)
+			if (!CanPlay || VideoConfig == null)
 			{
 				return;
 			}
@@ -615,6 +772,8 @@ namespace BeatSaberCinema
 
 		private void GameSceneActive()
 		{
+			_activeScene = Scene.Other;
+			StopMenuSetup();
 			if (Util.IsMultiplayer())
 			{
 				return;
@@ -634,7 +793,10 @@ namespace BeatSaberCinema
 
 		public void GameSceneLoaded()
 		{
-			StopAllCoroutines();
+			StopMenuSetup();
+			RetirePendingWork();
+			StopPreview(true);
+			StopPlaybackCoroutines();
 			Log.Debug("GameSceneLoaded");
 
 			_activeScene = Util.IsMultiplayer() ? Scene.MultiplayerGameplay : Scene.SoloGameplay;
@@ -687,6 +849,7 @@ namespace BeatSaberCinema
 			}
 
 			VideoPlayer.SetPlacement(Placement.CreatePlacementForConfig(VideoConfig, _activeScene, VideoPlayer.GetVideoAspectRatio()));
+			if (VideoPlayer.Url != VideoConfig.VideoPath) PrepareVideo(VideoConfig);
 
 			//Fixes rough pop-in at the start of the song when transparency is disabled
 			if (VideoConfig.TransparencyEnabled)
@@ -704,6 +867,18 @@ namespace BeatSaberCinema
 
 		private IEnumerator PlayVideoAfterAudioSourceCoroutine(bool preview)
 		{
+			var revision = _workRevision;
+			var level = _currentLevel;
+			var config = VideoConfig;
+			var previewRevision = _previewRevision;
+			if (!IsCurrentWork(revision, level, config)) yield break;
+			var path = config?.VideoPath;
+			if (config != null && VideoPlayer.Url != path)
+			{
+				if (_prepareVideoCoroutine == null) PrepareVideo(config);
+				yield return new WaitUntil(() => !IsCurrentWork(revision, level, config) || _prepareVideoCoroutine == null || VideoPlayer.Url == path);
+				if (!IsCurrentWork(revision, level, config) || VideoPlayer.Url != path || config.VideoPath != path) yield break;
+			}
 			float startTime;
 
 			if (!preview)
@@ -744,6 +919,7 @@ namespace BeatSaberCinema
 					else
 					{
 						yield return new WaitUntil(() => Resources.FindObjectsOfTypeAll<AudioTimeSyncController>().Any());
+						if (!IsCurrentWork(revision, level, config)) yield break;
 
 						//There can be multiple ATSC behaviors
 						if (Util.IsMultiplayer())
@@ -776,6 +952,7 @@ namespace BeatSaberCinema
 				_lastKnownAudioSourceTime = 0;
 				Log.Debug($"Waiting for AudioSource {_activeAudioSource.name} to start playing");
 				yield return new WaitUntil(() => _activeAudioSource.isPlaying);
+				if (!IsCurrentWork(revision, level, config) || (preview && (previewRevision != _previewRevision || !IsPreviewPlaying))) yield break;
 				startTime = _activeAudioSource.time;
 			}
 			else
@@ -819,9 +996,15 @@ namespace BeatSaberCinema
 
 		private void PlayVideo(float startTime)
 		{
+			if (!CanPlay) return;
 			if (VideoConfig == null)
 			{
 				Log.Warn("VideoConfig null in PlayVideo");
+				return;
+			}
+			if (VideoPlayer.Url != VideoConfig.VideoPath)
+			{
+				StartCoroutine(PlayVideoAfterAudioSourceCoroutine(IsPreviewPlaying));
 				return;
 			}
 
@@ -892,7 +1075,7 @@ namespace BeatSaberCinema
 
 			Log.Debug($"Total offset: {totalOffset}, startTime: {startTime}, songSpeed: {songSpeed}, player time: {VideoPlayer.Player.time}");
 
-			StopAllCoroutines();
+			StopPlaybackCoroutines();
 
 			if (_activeAudioSource != null && _activeAudioSource.time > 0)
 			{
@@ -909,11 +1092,13 @@ namespace BeatSaberCinema
 				else
 				{
 					//In menus we don't need to wait, instead the preview player starts earlier
+					if (!VideoPlayer.IsPrepared) BindPrepareCompletion(VideoConfig, VideoPlayer.Url, false);
 					VideoPlayer.Play();
 				}
 			}
 			else
 			{
+				if (!VideoPlayer.IsPrepared) BindPrepareCompletion(VideoConfig, VideoPlayer.Url, false);
 				VideoPlayer.Play();
 				if (!VideoPlayer.Player.isPrepared)
 				{
@@ -930,6 +1115,9 @@ namespace BeatSaberCinema
 		//TODO Using a stopwatch will not work properly when seeking in the map (e.g. IntroSkip, PracticePlugin)
 		private IEnumerator PlayVideoDelayedCoroutine(float delayStartTime)
 		{
+			var revision = _workRevision;
+			var level = _currentLevel;
+			var config = VideoConfig;
 			Log.Debug("Waiting for "+delayStartTime+" seconds before playing video");
 			_playbackDelayStopwatch ??= new Stopwatch();
 			_playbackDelayStopwatch.Start();
@@ -938,6 +1126,7 @@ namespace BeatSaberCinema
 			VideoPlayer.Player.time = 0;
 			var ticksUntilStart = (delayStartTime) * TimeSpan.TicksPerSecond;
 			yield return new WaitUntil(() => _playbackDelayStopwatch.ElapsedTicks >= ticksUntilStart);
+			if (!IsCurrentWork(revision, level, config)) yield break;
 			Log.Debug("Elapsed ms: "+_playbackDelayStopwatch.ElapsedMilliseconds);
 			_playbackDelayStopwatch.Stop();
 			_playbackDelayStopwatch.Reset();
@@ -947,12 +1136,24 @@ namespace BeatSaberCinema
 				_lastKnownAudioSourceTime = _activeAudioSource.time;
 			}
 
+			if (!VideoPlayer.IsPrepared && config != null) BindPrepareCompletion(config, VideoPlayer.Url, false);
+			if (config != null && VideoPlayer.Url != config.VideoPath)
+			{
+				StartCoroutine(PlayVideoAfterAudioSourceCoroutine(IsPreviewPlaying));
+				yield break;
+			}
 			VideoPlayer.Play();
 		}
 
 		private IEnumerator? _prepareVideoCoroutine;
 		public void PrepareVideo(VideoConfig video)
 		{
+			PrepareVideo(video, false);
+		}
+
+		private void PrepareVideo(VideoConfig video, bool resumeAfterPrepare)
+		{
+			if (!CanPlay) return;
 			_previewWaitingForVideoPlayer = true;
 
 			if (_prepareVideoCoroutine != null)
@@ -962,13 +1163,32 @@ namespace BeatSaberCinema
 
 			VideoPlayer.ClearTexture();
 
-			_prepareVideoCoroutine = PrepareVideoCoroutine(video);
-			StartCoroutine(_prepareVideoCoroutine);
+			VideoPlayer.Player.prepareCompleted -= _prepareCompletedHandler;
+			_prepareCompletedHandler = null;
+			IEnumerator preparation = null!;
+			IEnumerator RunPreparation()
+			{
+				var body = PrepareVideoCoroutine(video, resumeAfterPrepare);
+				try
+				{
+					while (body.MoveNext()) yield return body.Current;
+				}
+				finally
+				{
+					(body as IDisposable)?.Dispose();
+					if (ReferenceEquals(_prepareVideoCoroutine, preparation)) _prepareVideoCoroutine = null;
+				}
+			}
+			preparation = RunPreparation();
+			_prepareVideoCoroutine = preparation;
+			StartCoroutine(preparation);
 		}
 
-		private IEnumerator PrepareVideoCoroutine(VideoConfig video)
+		private IEnumerator PrepareVideoCoroutine(VideoConfig video, bool resumeAfterPrepare)
 		{
 			VideoConfig = video;
+			var revision = _workRevision;
+			var level = _currentLevel;
 
 			VideoPlayer.Pause();
 			if (VideoConfig.DownloadState != DownloadState.Downloaded)
@@ -1001,6 +1221,7 @@ namespace BeatSaberCinema
 				}
 
 				timeout.Stop();
+				if (!IsCurrentWork(revision, level, video)) yield break;
 				if (timeout.HasTimedOut && Util.IsFileLocked(videoFileInfo))
 				{
 					Log.Warn("Video file locked: "+videoPath);
@@ -1008,7 +1229,29 @@ namespace BeatSaberCinema
 			}
 
 			VideoPlayer.Url = videoPath;
+			BindPrepareCompletion(video, videoPath, resumeAfterPrepare);
 			VideoPlayer.Prepare();
+		}
+
+		private void BindPrepareCompletion(VideoConfig config, string path, bool resumeAfterPrepare)
+		{
+			if (!resumeAfterPrepare && _prepareCompletedHandler != null) return;
+			var revision = _workRevision;
+			var level = _currentLevel;
+			var player = VideoPlayer.Player;
+			player.prepareCompleted -= _prepareCompletedHandler;
+			VideoPlayer.EventHandler handler = null!;
+			handler = sender =>
+			{
+				sender.prepareCompleted -= handler;
+				if (!ReferenceEquals(_prepareCompletedHandler, handler)) return;
+				_prepareCompletedHandler = null;
+				if (!IsCurrentWork(revision, level, config) || sender != player || VideoPlayer.Url != path) return;
+				OnPrepareComplete(sender);
+				if (resumeAfterPrepare && IsCurrentWork(revision, level, config)) ConfigChangedPrepareHandler(sender);
+			};
+			_prepareCompletedHandler = handler;
+			player.prepareCompleted += handler;
 		}
 
 		private void OnPrepareComplete(VideoPlayer player)
@@ -1034,16 +1277,21 @@ namespace BeatSaberCinema
 		public void StopPlayback()
 		{
 			VideoPlayer.Stop();
-			StopAllCoroutines();
+			StopPlaybackCoroutines();
 		}
 
 		public void SceneTransitionInitCalled()
 		{
 			Events.InvokeSceneTransitionEvents(VideoConfig);
+			_activeScene = Scene.Other;
+			StopMenuSetup();
+			RetirePendingWork();
+			StopPreview(true);
 		}
 
 		public void UpdateSongPreviewPlayer(AudioSource? activeAudioSource, float startTime, float timeRemaining, bool isDefault)
 		{
+			if (!CanPlay) return;
 			_activeAudioSource = activeAudioSource;
 			_lastKnownAudioSourceTime = 0;
 			if (_activeAudioSource == null)
@@ -1103,7 +1351,7 @@ namespace BeatSaberCinema
 
 		private void StartSongPreview()
 		{
-			if (!SettingsStore.Instance.PluginEnabled || VideoConfig == null || !VideoConfig.IsPlayable)
+			if (!CanPlay || VideoConfig == null || !VideoConfig.IsPlayable)
 			{
 				return;
 			}

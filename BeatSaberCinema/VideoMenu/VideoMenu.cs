@@ -48,7 +48,12 @@ namespace BeatSaberCinema
 		[UIParams] private readonly BSMLParserParams _bsmlParserParams = null!;
 
 		private Coroutine? _searchLoadingCoroutine;
-		private Coroutine? _updateSearchResultsCoroutine;
+		private CoroutineStarter? _coroutineStarter;
+		private readonly List<IEnumerator> _updateSearchResultsCoroutines = new List<IEnumerator>();
+		private bool _retired;
+		private int _selectionRevision;
+		private bool IsCurrentOwner => !_retired && ReferenceEquals(Instance, this) && Plugin.IsEnabled;
+		private bool CanUpdateUI => IsCurrentOwner && _root != null && _videoMenuInitialized;
 
 		[UIValue("customize-offset")]
 		public bool CustomizeOffset
@@ -94,6 +99,7 @@ namespace BeatSaberCinema
 		[UIAction("#post-parse")]
 		private void OnParsed()
 		{
+			if (!IsCurrentOwner) return;
 			Init();
 			_videoMenuActive = _root.activeInHierarchy;
 			_pendingSelection ??= new LevelSelectedArgs(_currentLevel);
@@ -103,6 +109,7 @@ namespace BeatSaberCinema
 
 		public void Init()
 		{
+			if (!IsCurrentOwner) return;
 			Events.LevelSelected -= OnLevelSelected;
 			Events.LevelSelected += OnLevelSelected;
 			Events.DifficultySelected -= OnDifficultySelected;
@@ -175,14 +182,46 @@ namespace BeatSaberCinema
 		public static void RemoveTab()
 		{
 			Log.Debug("Removing tab");
-			if (Instance != null)
-			{
-				Events.LevelSelected -= Instance.OnLevelSelected;
-				Events.DifficultySelected -= Instance.OnDifficultySelected;
-				VideoLoader.ConfigChanged -= Instance.OnConfigChanged;
-			}
-			GameplaySetup.Instance.RemoveTab("Cinema");
+			var previous = Instance;
 			Instance = null;
+			previous?.Retire();
+			GameplaySetup.Instance.RemoveTab("Cinema");
+		}
+
+		private void Retire()
+		{
+			_retired = true;
+			_selectionRevision++;
+			_videoMenuActive = false;
+			_pendingSelection = null;
+			if (_currentVideo?.NeedsToSave == true) VideoLoader.SaveVideoConfig(_currentVideo);
+			Events.LevelSelected -= OnLevelSelected;
+			Events.DifficultySelected -= OnDifficultySelected;
+			VideoLoader.ConfigChanged -= OnConfigChanged;
+			_searchController.SearchProgress -= SearchProgress;
+			_searchController.SearchFinished -= SearchFinished;
+			_downloadController.DownloadProgress -= OnDownloadProgress;
+			_downloadController.DownloadFinished -= OnDownloadFinished;
+			if (_menuStatus != null)
+			{
+				_menuStatus.DidEnable -= StatusViewerDidEnable;
+				_menuStatus.DidDisable -= StatusViewerDidDisable;
+				Object.Destroy(_menuStatus);
+			}
+			if (_levelDetailMenu != null)
+			{
+				_levelDetailMenu.ButtonPressedAction -= OnDeleteVideoAction;
+				_levelDetailMenu.SetActive(false);
+			}
+			var starter = _coroutineStarter;
+			if (starter != null)
+			{
+				if (_pendingSelectionCoroutine != null) starter.StopCoroutine(_pendingSelectionCoroutine);
+				if (_searchLoadingCoroutine != null) starter.StopCoroutine(_searchLoadingCoroutine);
+				foreach (var coroutine in _updateSearchResultsCoroutines) starter.StopCoroutine(coroutine);
+			}
+			_updateSearchResultsCoroutines.Clear();
+			_searchController.StopSearch();
 		}
 
 		public void ResetVideoMenu()
@@ -216,12 +255,14 @@ namespace BeatSaberCinema
 
 		private void OnDownloadProgress(VideoConfig videoConfig)
 		{
+			if (!CanUpdateUI || !ReferenceEquals(videoConfig, _currentVideo)) return;
 			UpdateStatusText(videoConfig);
 			SetupLevelDetailView(videoConfig);
 		}
 
 		public void SetButtonState(bool state)
 		{
+			if (!CanUpdateUI) return;
 			_previewButton.interactable = state;
 			_deleteButton.interactable = state;
 			_deleteVideoButton.interactable = state;
@@ -279,15 +320,24 @@ namespace BeatSaberCinema
 
 		private async void CheckEntitlementAndEnableSearch(BeatmapLevel level)
 		{
-			var entitlement = await VideoLoader.GetEntitlementForLevel(level);
-			if (entitlement == EntitlementStatus.Owned && _currentLevel == level)
+			var revision = _selectionRevision;
+			try
 			{
-				_searchButton.gameObject.SetActive(true);
+				var entitlement = await VideoLoader.GetEntitlementForLevel(level);
+				if (CanUpdateUI && revision == _selectionRevision && entitlement == EntitlementStatus.Owned && _currentLevel == level && _searchButton != null)
+				{
+					_searchButton.gameObject.SetActive(true);
+				}
+			}
+			catch (Exception exception)
+			{
+				Log.Warn(exception);
 			}
 		}
 
 		public void SetupVideoDetails()
 		{
+			if (!CanUpdateUI) return;
 			if (!_videoMenuInitialized || _videoSearchResultsViewRect == null)
 			{
 				return;
@@ -511,8 +561,19 @@ namespace BeatSaberCinema
 				return;
 			}
 
-			var coverSprite = await level.previewMediaData.GetCoverSpriteAsync();
-			_videoThumnnail.sprite = coverSprite;
+			var revision = _selectionRevision;
+			try
+			{
+				var coverSprite = await level.previewMediaData.GetCoverSpriteAsync();
+				if (CanUpdateUI && revision == _selectionRevision && ReferenceEquals(level, _currentLevel) && _videoThumnnail != null)
+				{
+					_videoThumnnail.sprite = coverSprite;
+				}
+			}
+			catch (Exception exception)
+			{
+				Log.Warn(exception);
+			}
 		}
 
 		public void SetSelectedLevel(BeatmapLevel level)
@@ -528,7 +589,7 @@ namespace BeatSaberCinema
 
 		public void HandleDidSelectEditorBeatmap(BeatmapDataModel beatmapData, string originalPath)
 		{
-			if (!Plugin.Enabled)
+			if (!IsCurrentOwner)
 			{
 				return;
 			}
@@ -552,6 +613,7 @@ namespace BeatSaberCinema
 
 		public void HandleDidSelectLevel(BeatmapLevel? level)
 		{
+			if (!IsCurrentOwner) return;
 			if (PlaybackController.Instance == null || PlaybackController.Instance.VideoPlayer == null)
 			{
 				OnLevelSelected(new LevelSelectedArgs(level));
@@ -579,6 +641,7 @@ namespace BeatSaberCinema
 				VideoLoader.SaveVideoConfig(_currentVideo);
 			}
 			_currentLevel = level;
+			_selectionRevision++;
 			if (_currentLevel == null)
 			{
 				_currentVideo = null;
@@ -598,6 +661,7 @@ namespace BeatSaberCinema
 
 		private void OnLevelSelected(LevelSelectedArgs levelSelectedArgs)
 		{
+			if (!IsCurrentOwner) return;
 			_pendingSelection = levelSelectedArgs;
 			if (!_videoMenuInitialized)
 			{
@@ -609,11 +673,15 @@ namespace BeatSaberCinema
 
 		private void ApplyPendingSelection()
 		{
+			if (!IsCurrentOwner) return;
 			if (_pendingSelection == null) return;
 			if (PlaybackController.Instance == null || PlaybackController.Instance.VideoPlayer == null)
 			{
 				if (_pendingSelectionCoroutine == null)
-					_pendingSelectionCoroutine = CoroutineStarter.Instance.StartCoroutine(WaitForPlaybackController());
+				{
+					_coroutineStarter = CoroutineStarter.Instance;
+					_pendingSelectionCoroutine = _coroutineStarter.StartCoroutine(WaitForPlaybackController());
+				}
 				return;
 			}
 			var levelSelectedArgs = _pendingSelection;
@@ -640,6 +708,7 @@ namespace BeatSaberCinema
 
 		private void OnDifficultySelected(ExtraSongDataArgs extraSongDataArgs)
 		{
+			if (!CanUpdateUI) return;
 			_extraSongData = extraSongDataArgs.SongData;
 			_difficultyData = extraSongDataArgs.SelectedDifficultyData;
 			if (_currentVideo != null)
@@ -650,12 +719,15 @@ namespace BeatSaberCinema
 
 		public void OnConfigChanged(VideoConfig? config)
 		{
+			if (!CanUpdateUI) return;
+			_selectionRevision++;
 			_currentVideo = config;
 			SetupVideoDetails();
 		}
 
 		public void StatusViewerDidEnable(object sender, EventArgs e)
 		{
+			if (!IsCurrentOwner) return;
 			_videoMenuActive = true;
 			if (PlaybackController.Instance == null || PlaybackController.Instance.VideoPlayer == null)
 			{
@@ -668,6 +740,8 @@ namespace BeatSaberCinema
 
 		public void StatusViewerDidDisable(object sender, EventArgs e)
 		{
+			if (!IsCurrentOwner) return;
+			_selectionRevision++;
 			_videoMenuActive = false;
 			if (_currentVideo?.NeedsToSave == true)
 			{
@@ -722,6 +796,7 @@ namespace BeatSaberCinema
 
 		private IEnumerator UpdateSearchResults(YTResult result)
 		{
+			if (!CanUpdateUI) yield break;
 			var title = $"[{Util.SecondsToString(result.Duration)}] {Util.FilterEmoji(result.Title)}";
 			var description = $"{Util.FilterEmoji(result.Author)}";
 
@@ -749,8 +824,9 @@ namespace BeatSaberCinema
 			}
 
 			var item = new CustomListTableData.CustomCellInfo(title, description);
-			var request = UnityWebRequestTexture.GetTexture($"https://i.ytimg.com/vi/{result.ID}/mqdefault.jpg");
+			using var request = UnityWebRequestTexture.GetTexture($"https://i.ytimg.com/vi/{result.ID}/mqdefault.jpg");
 			yield return request.SendWebRequest();
+			if (!CanUpdateUI) yield break;
 			if (request.result != UnityWebRequest.Result.ConnectionError && request.result != UnityWebRequest.Result.ProtocolError)
 			{
 				var tex = ((DownloadHandlerTexture) request.downloadHandler).texture;
@@ -771,7 +847,7 @@ namespace BeatSaberCinema
 
 		private void OnDownloadFinished(VideoConfig video)
 		{
-			if (_currentVideo != video)
+			if (!CanUpdateUI || _currentVideo != video)
 			{
 				return;
 			}
@@ -898,7 +974,8 @@ namespace BeatSaberCinema
 
 			ResetSearchView();
 			_downloadButton.interactable = false;
-			_searchLoadingCoroutine = CoroutineStarter.Instance.StartCoroutine(SearchLoadingCoroutine());
+			_coroutineStarter = CoroutineStarter.Instance;
+			_searchLoadingCoroutine = _coroutineStarter.StartCoroutine(SearchLoadingCoroutine());
 
 			_searchController.Search(query);
 			_searchText = query;
@@ -906,6 +983,7 @@ namespace BeatSaberCinema
 
 		private void SearchProgress(YTResult result)
 		{
+			if (!CanUpdateUI) return;
 			//Event is being invoked twice for whatever reason, so keep a list of what has been added before
 			if (_searchResults.Contains(result))
 			{
@@ -914,11 +992,14 @@ namespace BeatSaberCinema
 
 			_searchResults.Add(result);
 			var updateSearchResultsCoroutine = UpdateSearchResults(result);
-			_updateSearchResultsCoroutine = CoroutineStarter.Instance.StartCoroutine(updateSearchResultsCoroutine);
+			_updateSearchResultsCoroutines.Add(updateSearchResultsCoroutine);
+			_coroutineStarter = CoroutineStarter.Instance;
+			_coroutineStarter.StartCoroutine(updateSearchResultsCoroutine);
 		}
 
 		private void SearchFinished()
 		{
+			if (!CanUpdateUI) return;
 			if (_searchResults.Count != 0)
 			{
 				return;
@@ -931,14 +1012,13 @@ namespace BeatSaberCinema
 
 		private void ResetSearchView()
 		{
-			if (_searchLoadingCoroutine != null)
+			if (_searchLoadingCoroutine != null && _coroutineStarter != null)
 			{
-				CoroutineStarter.Instance.StopCoroutine(_searchLoadingCoroutine);
+				_coroutineStarter.StopCoroutine(_searchLoadingCoroutine);
 			}
-			if (_updateSearchResultsCoroutine != null)
-			{
-				CoroutineStarter.Instance.StopCoroutine(_updateSearchResultsCoroutine);
-			}
+			if (_coroutineStarter != null)
+				foreach (var coroutine in _updateSearchResultsCoroutines) _coroutineStarter.StopCoroutine(coroutine);
+			_updateSearchResultsCoroutines.Clear();
 
 			if (_customListTableData.Data != null && _customListTableData.Data.Count > 0)
 			{
@@ -960,7 +1040,7 @@ namespace BeatSaberCinema
 			_searchResultsLoadingText.gameObject.SetActive(true);
 
 			//Loading animation
-			while (_searchResultsLoadingText.gameObject.activeInHierarchy)
+			while (CanUpdateUI && _searchResultsLoadingText != null && _searchResultsLoadingText.gameObject.activeInHierarchy)
 			{
 				var periods = string.Empty;
 				count++;
