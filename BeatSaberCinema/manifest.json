@@ -4,7 +4,7 @@
 	"name": "Cinema",
 	"description": "Play videos in the background of your beatmaps",
 	"author": "Dakari",
-	"gameVersion": "1.45.3",
+	"gameVersion": "1.46.0",
 	"version": "1.7.12",
 	"dependsOn": {
 		"BSIPA": "^5.0.0",
