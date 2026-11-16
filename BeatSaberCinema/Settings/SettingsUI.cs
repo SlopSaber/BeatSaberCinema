@@ -11,12 +11,12 @@ namespace BeatSaberCinema
 
         public static void CreateMenu()
         {
-	        MenuButtons.Instance.RegisterButton(MenuButton);
+	        Legato.Presentation.BsmlMenuButtons.Register(MenuButton);
         }
 
         public static void RemoveMenu()
         {
-	        MenuButtons.Instance.UnregisterButton(MenuButton);
+	        Legato.Presentation.BsmlMenuButtons.Unregister(MenuButton);
         }
 
         private static void ShowFlow()

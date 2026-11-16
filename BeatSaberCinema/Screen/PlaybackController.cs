@@ -913,24 +913,24 @@ namespace BeatSaberCinema
 					if (Util.IsInEditor() && SceneManager.GetActiveScene().name != "GameCore")
 					{
 						//_editorTimeSyncController = Resources.FindObjectsOfTypeAll<BeatmapEditorAudioTimeSyncController>().FirstOrDefault(atsc => atsc.name == "BeatmapEditorAudioTimeSyncController");
-						_activeAudioSource = Resources.FindObjectsOfTypeAll<AudioSource>()
+						_activeAudioSource = Legato.Unity.ObjectDiscovery.FindLoaded<AudioSource>()
 							.FirstOrDefault(audioSource => audioSource.name == "SongPreviewAudioSource(Clone)" && audioSource.transform.parent == null);
 					}
 					else
 					{
-						yield return new WaitUntil(() => Resources.FindObjectsOfTypeAll<AudioTimeSyncController>().Any());
+						yield return new WaitUntil(() => Legato.Unity.ObjectDiscovery.FindLoaded<AudioTimeSyncController>().Any());
 						if (!IsCurrentWork(revision, level, config)) yield break;
 
 						//There can be multiple ATSC behaviors
 						if (Util.IsMultiplayer())
 						{
 							//Hierarchy: MultiplayerLocalActivePlayerController(Clone)/IsActiveObjects/GameplayCore/SongController
-							_timeSyncController = Resources.FindObjectsOfTypeAll<AudioTimeSyncController>().FirstOrDefault(atsc => atsc.transform.parent.parent.parent.name.Contains("(Clone)"));
+							_timeSyncController = Legato.Unity.ObjectDiscovery.FindLoaded<AudioTimeSyncController>().FirstOrDefault(atsc => atsc.transform.parent.parent.parent.name.Contains("(Clone)"));
 						}
 						else
 						{
 							//Hierarchy: Wrapper/StandardGameplay/GameplayCore/SongController
-							_timeSyncController = Resources.FindObjectsOfTypeAll<AudioTimeSyncController>().FirstOrDefault(atsc => atsc.transform.parent.parent.name.Contains("StandardGameplay"));
+							_timeSyncController = Legato.Unity.ObjectDiscovery.FindLoaded<AudioTimeSyncController>().FirstOrDefault(atsc => atsc.transform.parent.parent.name.Contains("StandardGameplay"));
 						}
 
 						if (_timeSyncController == null)
@@ -938,7 +938,7 @@ namespace BeatSaberCinema
 							Log.Warn("Could not find ATSC the usual way. Did the object hierarchy change? Current scene name is " + SceneManager.GetActiveScene().name);
 
 							//This throws an exception if we still don't find the ATSC
-							_timeSyncController = Resources.FindObjectsOfTypeAll<AudioTimeSyncController>().Last();
+							_timeSyncController = Legato.Unity.ObjectDiscovery.FindLoaded<AudioTimeSyncController>().Last();
 							Log.Warn("Selected ATSC: " + _timeSyncController.name);
 						}
 

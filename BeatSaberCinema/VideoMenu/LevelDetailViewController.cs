@@ -29,7 +29,7 @@ namespace BeatSaberCinema
 		// ReSharper disable Unity.InefficientPropertyAccess
 		internal LevelDetailViewController()
 		{
-			_standardLevelDetailViewController = Resources.FindObjectsOfTypeAll<StandardLevelDetailViewController>().LastOrDefault();
+			_standardLevelDetailViewController = Legato.Unity.ObjectDiscovery.FindLoaded<StandardLevelDetailViewController>().LastOrDefault();
 			if (_standardLevelDetailViewController == null)
 			{
 				return;
@@ -42,7 +42,7 @@ namespace BeatSaberCinema
 				return;
 			}
 
-			BSMLParser.Instance.Parse(Utilities.GetResourceContent(Assembly.GetExecutingAssembly(), "BeatSaberCinema.VideoMenu.Views.level-detail.bsml"), levelDetail.gameObject, this);
+			Legato.Presentation.BsmlParser.Instance.Parse(Utilities.GetResourceContent(Assembly.GetExecutingAssembly(), "BeatSaberCinema.VideoMenu.Views.level-detail.bsml"), levelDetail.gameObject, this);
 			SetActive(false);
 
 

@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using UnityEngine;
 
 namespace BeatSaberCinema
@@ -14,7 +14,7 @@ namespace BeatSaberCinema
 		public static void Init()
 		{
 			AudioSourceControllers = null;
-			SongPreviewPlayer = Resources.FindObjectsOfTypeAll<SongPreviewPlayer>().LastOrDefault();
+			SongPreviewPlayer = Legato.Unity.ObjectDiscovery.FindLoaded<SongPreviewPlayer>().LastOrDefault();
 		}
 
 		public static void SetFields(SongPreviewPlayer.AudioSourceVolumeController[] audioSourceControllers, int channelCount, int activeChannel,

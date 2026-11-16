@@ -34,7 +34,7 @@ namespace BeatSaberCinema
 				_environmentObjectList = new List<EnvironmentObject>(10000);
 				var stopwatch = new Stopwatch();
 				stopwatch.Start();
-				var gameObjects = Resources.FindObjectsOfTypeAll<GameObject>();
+				var gameObjects = Legato.Unity.ObjectDiscovery.FindLoaded<GameObject>();
 				Log.Debug($"Resource call finished after {stopwatch.ElapsedMilliseconds} ms");
 				var activeScene = SceneManager.GetActiveScene();
 				var currentEnvironmentScene = SceneManager.GetSceneByName(_currentEnvironmentName);
@@ -329,7 +329,7 @@ namespace BeatSaberCinema
 						pillarPair.transform.position = newPos;
 					}
 
-					var movementEffect = Resources.FindObjectsOfTypeAll<MovementBeatmapEventEffect>().LastOrDefault(x => x.name == "PillarsMovementEffect");
+					var movementEffect = Legato.Unity.ObjectDiscovery.FindLoaded<MovementBeatmapEventEffect>().LastOrDefault(x => x.name == "PillarsMovementEffect");
 					if (movementEffect != null)
 					{
 						movementEffectStartPositions.Reverse();
@@ -635,7 +635,7 @@ namespace BeatSaberCinema
 				}
 				case "GlassDesertEnvironment":
 				{
-					var coreHUDController = Resources.FindObjectsOfTypeAll<CoreGameHUDController>().LastOrDefault(x => x.isActiveAndEnabled);
+					var coreHUDController = Legato.Unity.ObjectDiscovery.FindLoaded<CoreGameHUDController>().LastOrDefault(x => x.isActiveAndEnabled);
 					if (coreHUDController != null)
 					{
 						PlaybackController.Instance.VideoPlayer.SetSoftParent(coreHUDController.transform);

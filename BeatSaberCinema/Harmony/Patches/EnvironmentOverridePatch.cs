@@ -82,7 +82,7 @@ namespace BeatSaberCinema.Patches
 					"LizzoEnvironment",
 				};
 
-				var environmentName = beatmapLevel.GetEnvironmentName(beatmapKey);
+				var environmentName = Legato.BeatmapKeyExtensions.GetEnvironmentName(beatmapLevel, in beatmapKey);
 				// Kind of ugly way to get the EnvironmentsListModel but it's either that or changing both patches.
 				var customLevelLoader = (CustomLevelLoader)VideoLoader.BeatmapLevelsModel._customLevelLoader;
 				var mapEnvironmentInfoSo = customLevelLoader._environmentsListModel.GetEnvironmentInfoBySerializedNameSafe(environmentName);
@@ -134,7 +134,7 @@ namespace BeatSaberCinema.Patches
 
 		private static EnvironmentInfoSO? GetEnvironmentInfoFor(string serializedName)
 		{
-			return Resources.FindObjectsOfTypeAll<EnvironmentInfoSO>().FirstOrDefault(x => x.serializedName == serializedName);
+			return Legato.Unity.ObjectDiscovery.FindLoaded<EnvironmentInfoSO>().FirstOrDefault(x => x.serializedName == serializedName);
 		}
 	}
 

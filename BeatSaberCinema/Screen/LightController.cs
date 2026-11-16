@@ -147,8 +147,8 @@ namespace BeatSaberCinema
 
 		private void GetMenuReferences()
 		{
-			_menuFloorLight = Resources.FindObjectsOfTypeAll<MaterialLightWithId>().FirstOrDefault(x => x.gameObject.name == "BasicMenuGround");
-			_menuFogRing = Resources.FindObjectsOfTypeAll<InstancedMaterialLightWithId>().FirstOrDefault(x => x.gameObject.name == "MenuFogRing");
+			_menuFloorLight = Legato.Unity.ObjectDiscovery.FindLoaded<MaterialLightWithId>().FirstOrDefault(x => x.gameObject.name == "BasicMenuGround");
+			_menuFogRing = Legato.Unity.ObjectDiscovery.FindLoaded<InstancedMaterialLightWithId>().FirstOrDefault(x => x.gameObject.name == "MenuFogRing");
 			_menuReferencesSet = true;
 		}
 
