@@ -8,7 +8,7 @@
 		<RootNamespace>BeatSaberCinema</RootNamespace>
 		<AssemblyName>BeatSaberCinema</AssemblyName>
 		<ModName>BeatSaberCinema</ModName>
-		<LangVersion>10</LangVersion>
+		<LangVersion>latest</LangVersion>
 		<Nullable>enable</Nullable>
 		<TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 	</PropertyGroup>
@@ -60,7 +60,7 @@
 		<Reference Include="BetterSongList">
 			<HintPath>$(GameDirectory)\Plugins\BetterSongList.dll</HintPath>
 		</Reference>
-		<Reference Include="BGLib.Appflow, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null" Publicize="true">
+		<Reference Include="BGLib.Appflow, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null" Publicize="true" Condition="Exists('$(GameDirectory)\Beat Saber_Data\Managed\BGLib.Appflow.dll')">
 			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\BGLib.Appflow.dll</HintPath>
 		</Reference>
 		<Reference Include="BGLib.DotnetExtension">
@@ -217,8 +217,6 @@
 		<PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
 	</ItemGroup>
 
-	<Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
-	<Import Project="BSIPA.Layout.targets" Condition="Exists('$(GameDirectory)\IPA\Data\Managed\IPA.Loader.dll')" />
   <PropertyGroup>
     <GameVersion Condition="'$(GameVersion)' == ''">1.46.0</GameVersion>
     <LegatoSourceVersion>1.45.3</LegatoSourceVersion>
@@ -232,8 +230,37 @@
     <LegatoEnableBeatmapKeys>true</LegatoEnableBeatmapKeys>
     <LegatoEnableMenuButtons>true</LegatoEnableMenuButtons>
     <LegatoManifestFile>manifest.json</LegatoManifestFile>
+    <LegatoPreferLoaderJson>true</LegatoPreferLoaderJson>
+    <LegatoJsonLayoutTarget>BSIPA_ResolveLayoutReferences</LegatoJsonLayoutTarget>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LegatoBS" Version="0.1.2-local.49" PrivateAssets="all" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-local.257" PrivateAssets="all" />
   </ItemGroup>
+  <PropertyGroup>
+    <LegatoEnableNativeTypeAliases>true</LegatoEnableNativeTypeAliases>
+    <LegatoEnableNativeBeatmapAliases>true</LegatoEnableNativeBeatmapAliases>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LegatoEnableEditorAccess>true</LegatoEnableEditorAccess>
+    <LegatoEnableViewLifecycle>true</LegatoEnableViewLifecycle>
+    <LegatoEnableLevelDetailAccess>true</LegatoEnableLevelDetailAccess>
+    <LegatoEnableAudioSettings>true</LegatoEnableAudioSettings>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LegatoEnableBloomMesh>true</LegatoEnableBloomMesh>
+    <LegatoEnableMenuLighting>true</LegatoEnableMenuLighting>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LegatoEnableLevelMedia>true</LegatoEnableLevelMedia>
+    <LegatoEnableEnvironmentAccess>true</LegatoEnableEnvironmentAccess>
+    <LegatoEnableCounterGameplay>true</LegatoEnableCounterGameplay>
+    <LegatoEnableCoverLoading>true</LegatoEnableCoverLoading>
+    <LegatoEnableCustomLevelFolders>true</LegatoEnableCustomLevelFolders>
+    <LegatoEnableWebRequests>true</LegatoEnableWebRequests>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LegatoEnableCinemaAssets>true</LegatoEnableCinemaAssets>
+  </PropertyGroup>
+	<Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+	<Import Project="BSIPA.Layout.targets" Condition="Exists('$(GameDirectory)\IPA\Data\Managed\IPA.Loader.dll')" />
 </Project>

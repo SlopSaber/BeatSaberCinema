@@ -4,7 +4,7 @@ using HMUI;
 
 namespace BeatSaberCinema
 {
-    public class SettingsFlowCoordinator: FlowCoordinator
+    public class SettingsFlowCoordinator: Legato.UI.FlowLifecycle
     {
         private SettingsController? _controller;
 
@@ -16,7 +16,7 @@ namespace BeatSaberCinema
             }
         }
 
-        protected override void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)
+        protected override void OnActivated(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)
         {
             try
             {
@@ -35,7 +35,7 @@ namespace BeatSaberCinema
             }
         }
 
-        protected override void BackButtonWasPressed(ViewController viewController)
+        protected override void OnBack(ViewController viewController)
         {
             BeatSaberUI.MainFlowCoordinator.DismissFlowCoordinator(this);
         }

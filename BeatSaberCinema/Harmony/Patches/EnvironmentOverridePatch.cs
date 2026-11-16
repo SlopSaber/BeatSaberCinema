@@ -15,8 +15,10 @@ namespace BeatSaberCinema.Patches
 		private static MethodInfo TargetMethod() => AccessTools.DeclaredMethod(typeof(StandardLevelScenesTransitionSetupData), nameof(StandardLevelScenesTransitionSetupData.Init));
 
 		[UsedImplicitly]
-		public static void Prefix(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ref OverrideEnvironmentSettings overrideEnvironmentSettings)
+		public static void Prefix(BeatmapLevel __2, BeatmapKey __1, ref OverrideEnvironmentSettings overrideEnvironmentSettings)
 		{
+			var beatmapLevel = __2;
+            var beatmapKey = __1;
 			//Wrap all of it in try/catch so an exception would not prevent the player from playing songs
 			try
 			{
@@ -85,7 +87,7 @@ namespace BeatSaberCinema.Patches
 				var environmentName = Legato.BeatmapKeyExtensions.GetEnvironmentName(beatmapLevel, in beatmapKey);
 				// Kind of ugly way to get the EnvironmentsListModel but it's either that or changing both patches.
 				var customLevelLoader = (CustomLevelLoader)VideoLoader.BeatmapLevelsModel._customLevelLoader;
-				var mapEnvironmentInfoSo = customLevelLoader._environmentsListModel.GetEnvironmentInfoBySerializedNameSafe(environmentName);
+				var mapEnvironmentInfoSo = Legato.Rendering.EnvironmentAccess.FromLoader(customLevelLoader, environmentName);
 				if (overrideEnvironmentSettings is { overrideEnvironments: true })
 				{
 					var overrideEnvironmentInfo = overrideEnvironmentSettings.GetOverrideEnvironmentInfoForType(mapEnvironmentInfoSo.environmentType);
@@ -146,12 +148,12 @@ namespace BeatSaberCinema.Patches
 		private static MethodInfo TargetMethod() => AccessTools.DeclaredMethod(typeof(MissionLevelScenesTransitionSetupData), nameof(MissionLevelScenesTransitionSetupData.Init));
 
 		[UsedImplicitly]
-		private static void Prefix(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey)
+		private static void Prefix(BeatmapLevel __2, BeatmapKey __1)
 		{
 			try
 			{
 				var overrideSettings = new OverrideEnvironmentSettings();
-				StandardLevelScenesTransitionSetupDataInit.Prefix(beatmapLevel, beatmapKey, ref overrideSettings);
+				StandardLevelScenesTransitionSetupDataInit.Prefix(__2, __1, ref overrideSettings);
 			}
 			catch (Exception e)
 			{

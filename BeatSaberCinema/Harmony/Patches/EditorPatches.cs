@@ -47,21 +47,10 @@ namespace BeatSaberCinema.Patches
 		{
 			if (PlaybackController.Instance.VideoPlayer.IsPrepared && !PlaybackController.Instance.VideoPlayer.IsPlaying)
 			{
-				var mapTime = AudioTimeHelper.SamplesToSeconds(__instance._signal.sample, __instance._audioDataModel.audioClip.frequency);
+				var mapTime = Legato.Editor.EditorAccess.PlayHeadTime(__instance);
 				PlaybackController.Instance.ResyncVideo(mapTime != 0 ? mapTime : (float?) null);
 				PlaybackController.Instance.VideoPlayer.UpdateScreenContent();
 			}
-		}
-	}
-
-	[HarmonyPatch(typeof(UpdatePlaybackSpeedCommand), nameof(UpdatePlaybackSpeedCommand.Execute))]
-	public class UpdatePlaybackSpeed
-	{
-		[UsedImplicitly]
-		public static void Prefix(UpdatePlaybackSpeedCommand __instance)
-		{
-			//TODO: Breaks stuff. May be related to that Unity bug.
-			//PlaybackController.Instance.ResyncVideo(null, __instance._signal.playbackSpeed);
 		}
 	}
 

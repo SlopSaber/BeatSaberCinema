@@ -55,7 +55,7 @@ namespace BeatSaberCinema
 			{
 				if (_beatmapLevelsEntitlementModel == null)
 				{
-					_beatmapLevelsEntitlementModel = BeatmapLevelsModel._entitlements;
+					_beatmapLevelsEntitlementModel = Legato.Beatmaps.LevelMedia.Entitlements(BeatmapLevelsModel);
 				}
 
 				return _beatmapLevelsEntitlementModel;
@@ -112,20 +112,7 @@ namespace BeatSaberCinema
 			Log.Debug($"Indexing took {stopwatch.ElapsedMilliseconds} ms");
 		}
 
-		private static List<BeatmapLevel> GetOfficialMaps()
-		{
-			var officialMaps = new List<BeatmapLevel>();
-
-			void AddOfficialPackCollection(BeatmapLevelsRepository beatmapLevelsRepository)
-			{
-				officialMaps.AddRange(beatmapLevelsRepository.beatmapLevelPacks.SelectMany(pack => pack._beatmapLevels));
-			}
-
-			AddOfficialPackCollection(BeatmapLevelsModel.ostAndExtrasBeatmapLevelsRepository);
-			AddOfficialPackCollection(BeatmapLevelsModel.dlcBeatmapLevelsRepository);
-
-			return officialMaps;
-		}
+        private static List<BeatmapLevel> GetOfficialMaps() => Legato.Beatmaps.LevelMedia.OfficialLevels(BeatmapLevelsModel).ToList();
 
 		private static void IndexMap(KeyValuePair<string, BeatmapLevel> levelKeyValuePair)
 		{
@@ -183,7 +170,7 @@ namespace BeatSaberCinema
 
 		private static VideoConfig? GetConfigFromBundledConfigs(BeatmapLevel level)
 		{
-			var levelID = !level.hasPrecalculatedData ? level.levelID : Util.ReplaceIllegalFilesystemChars(level.songName.Trim());
+			var levelID = !Legato.UI.LevelDetailAccess.Precalculated(level) ? level.levelID : Util.ReplaceIllegalFilesystemChars(level.songName.Trim());
 			BundledConfigs.TryGetValue(levelID, out var config);
 
 			if (config == null)
@@ -291,12 +278,11 @@ namespace BeatSaberCinema
 				return await LoadAudioClipAsync(level);
 			}
 
-			var beatmapLevelLoader = (BeatmapLevelLoader)BeatmapLevelsModel.levelLoader;
-			if (beatmapLevelLoader._loadedBeatmapLevelDataCache.TryGetFromCache(level.levelID, out var beatmapLevelData))
-			{
-				Log.Debug("Getting audio clip from async cache");
-				return await _audioClipAsyncLoader.LoadSong(beatmapLevelData);
-			}
+            var cached = Legato.Beatmaps.LevelMedia.CachedAudio(BeatmapLevelsModel, AudioClipAsyncLoader, level.levelID);
+            if (cached != null) {
+                Log.Debug("Getting audio clip from async cache");
+                return await cached;
+            }
 
 			return await LoadAudioClipAsync(level);
 		}
@@ -380,12 +366,11 @@ namespace BeatSaberCinema
 
 		public static string GetLevelPath(BeatmapLevel level)
 		{
-			if (!level.hasPrecalculatedData)
+			if (!Legato.UI.LevelDetailAccess.Precalculated(level))
 			{
-				if (Loader.CustomLevelLoader._loadedBeatmapSaveData.TryGetValue(level.levelID, out var saveData))
-				{
-					return saveData.customLevelFolderInfo.folderPath;
-				}
+                if (Legato.Beatmaps.CustomLevelFolders.TryGetPath(Loader.CustomLevelLoader, level, out var path))
+                    return path!;
+
 				var entry = Loader.CustomLevels.Concat(Loader.CustomWIPLevels).FirstOrDefault(pair => pair.Value.levelID == level.levelID);
 				return entry.Key ?? throw new InvalidOperationException("Custom level folder not found: " + level.levelID);
 			}

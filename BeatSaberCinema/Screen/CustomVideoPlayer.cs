@@ -169,6 +169,11 @@ namespace BeatSaberCinema
 		internal static Shader GetShader(string? path = null, string assetName = "VideoShader")
 		{
 			if (path == null && Shaders.TryGetValue(assetName, out var cached) && cached != null) return cached;
+            var nativeBody = Legato.Rendering.CinemaAssets.NativeBody(assetName, path);
+            if (nativeBody != null) {
+                Shaders[assetName] = nativeBody;
+                return nativeBody;
+            }
 			var bundle = path == null
 				? AssetBundle.LoadFromMemory(Util.GetResource(Assembly.GetExecutingAssembly(), "BeatSaberCinema.Resources.bscinema.bundle"))
 				: AssetBundle.LoadFromFile(path);

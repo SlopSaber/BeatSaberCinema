@@ -1,4 +1,3 @@
-using BeatSaber.Settings;
 using System;
 using System.Collections;
 using System.Diagnostics;
@@ -24,7 +23,7 @@ namespace BeatSaberCinema
 		public CustomVideoPlayer VideoPlayer = null!;
 		private AudioSource? _activeAudioSource;
 		private AudioTimeSyncController? _timeSyncController;
-		private SettingsManager? _settingsManager;
+		private NativeAudioSettings? _settingsManager;
 		private float _lastKnownAudioSourceTime;
 		private float _previewStartTime;
 		private float _previewTimeRemaining;
@@ -545,8 +544,8 @@ namespace BeatSaberCinema
 
 		private void InitializeMenuSettings()
 		{
-			_settingsManager ??= Plugin.menuContainer.Resolve<SettingsManager>();
-			VideoPlayer.VolumeScale = _settingsManager.settings.audio.volume;
+			_settingsManager ??= Plugin.menuContainer.Resolve<NativeAudioSettings>();
+			VideoPlayer.VolumeScale = Legato.Audio.AudioSettingsAccess.Volume(_settingsManager);
 			VideoPlayer.screenController.OnGameSceneLoadedFresh();
 		}
 
@@ -720,7 +719,7 @@ namespace BeatSaberCinema
 			var config = VideoConfig;
 			try
 			{
-				var coverSprite = await level.previewMediaData.GetCoverSpriteAsync();
+				var coverSprite = await Legato.Beatmaps.LevelCover.Load(level);
 				if (!IsCurrentWork(revision, level, config) || coverSprite == null) return;
 				VideoPlayer.SetCoverTexture(coverSprite.texture);
 				VideoPlayer.FadeIn();
@@ -783,7 +782,7 @@ namespace BeatSaberCinema
 			if (BS_Utils.Plugin.LevelData.IsSet)
 			{
 				//Move to the environment scene to be picked up by Chroma
-				var sceneName = BS_Utils.Plugin.LevelData.GameplayCoreSceneSetupData.targetEnvironmentInfo.environmentSceneName;
+				var sceneName = Legato.Rendering.EnvironmentAccess.SceneName(Legato.Rendering.EnvironmentAccess.Active(BS_Utils.Plugin.LevelData.GameplayCoreSceneSetupData));
 				var scene = SceneManager.GetSceneByName(sceneName);
 				SceneManager.MoveGameObjectToScene(gameObject, scene);
 			}
@@ -821,7 +820,7 @@ namespace BeatSaberCinema
 					return;
 				}
 
-				var bsUtilsLevel = BS_Utils.Plugin.LevelData.GameplayCoreSceneSetupData.beatmapLevel;
+				var bsUtilsLevel = Legato.Gameplay.GameplaySceneAccess.Level(BS_Utils.Plugin.LevelData.GameplayCoreSceneSetupData);
 				if (_currentLevel?.levelID != bsUtilsLevel.levelID)
 				{
 					var video = VideoLoader.GetConfigForLevel(bsUtilsLevel);

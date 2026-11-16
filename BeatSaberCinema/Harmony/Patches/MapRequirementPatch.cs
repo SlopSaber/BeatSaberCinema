@@ -8,14 +8,20 @@ using SongCore;
 namespace BeatSaberCinema.Patches
 {
 	[HarmonyAfter("com.kyle1413.BeatSaber.SongCore")]
-	[HarmonyPatch(typeof(StandardLevelDetailView), nameof(StandardLevelDetailView.CheckIfBeatmapLevelDataExists))]
+	[HarmonyPatch]
 	[UsedImplicitly]
 	public class StandardLevelDetailViewRefreshContent
 	{
 
 		[UsedImplicitly]
-		private static void Postfix(StandardLevelDetailView __instance)
+		[HarmonyTargetMethod]
+        private static System.Reflection.MethodBase TargetMethod() => Legato.UI.LevelDetailAccess.RefreshMethod;
+
+        [HarmonyPostfix]
+        private static void Postfix(object __instance)
 		{
+			var view = Legato.UI.LevelDetailAccess.CompletedView(__instance);
+            if (view == null) return;
 			try
 			{
 				if (PlaybackController.Instance.VideoConfig == null)
@@ -23,18 +29,18 @@ namespace BeatSaberCinema.Patches
 					return;
 				}
 
-				if (__instance._beatmapLevel.hasPrecalculatedData)
+				if (Legato.UI.LevelDetailAccess.Precalculated(Legato.UI.LevelDetailAccess.Level(view)))
 				{
 					return;
 				}
 
-				var songData = Collections.GetCustomLevelSongData(__instance._beatmapLevel.levelID);
+				var songData = Collections.GetCustomLevelSongData(Legato.UI.LevelDetailAccess.Level(view).levelID);
 				if (songData == null)
 				{
 					return;
 				}
 
-				var diffData = Collections.GetCustomLevelSongDifficultyData(__instance.beatmapKey);
+				var diffData = Collections.GetCustomLevelSongDifficultyData(Legato.UI.LevelDetailAccess.Key(view));
 				Events.SetExtraSongData(songData, diffData);
 
 				if (diffData?.HasCinemaRequirement() != true)
@@ -48,9 +54,9 @@ namespace BeatSaberCinema.Patches
 					return;
 				}
 
-				Log.Info("Cinema requirement not met for "+__instance._beatmapLevel.songName);
-				__instance._actionButton.interactable = false;
-				__instance._practiceButton.interactable = false;
+				Log.Info("Cinema requirement not met for "+Legato.UI.LevelDetailAccess.Level(view).songName);
+				view._actionButton.interactable = false;
+				view._practiceButton.interactable = false;
 			}
 			catch (Exception e)
 			{

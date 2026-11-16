@@ -8,7 +8,7 @@ using JetBrains.Annotations;
 
 namespace BeatSaberCinema
 {
-    public class SettingsController: BSMLResourceViewController
+    public class SettingsController: Legato.UI.ResourceViewLifecycle
     {
         public override string ResourceName => "BeatSaberCinema.Settings.Views.settings.bsml";
         private const float FADE_DURATION = 0.2f;
@@ -154,9 +154,8 @@ namespace BeatSaberCinema
             }
         }
 
-        protected override void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)
+        protected override void OnDeactivated(bool removedFromHierarchy, bool screenSystemDisabling)
         {
-            base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
             try
             {
 	            //Throws NRE if the settings menu is open while the plugin gets disabled (e.g. by closing the game)

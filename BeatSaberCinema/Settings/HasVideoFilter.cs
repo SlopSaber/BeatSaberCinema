@@ -21,7 +21,7 @@ namespace BeatSaberCinema
 			return Task.CompletedTask;
 		}
 
-		public void ContextSwitch(SelectLevelCategoryViewController.LevelCategory levelCategory, BeatmapLevelPack? playlist)
+		public void ContextSwitch(SelectLevelCategoryViewController.LevelCategory levelCategory, NativeSongPack? playlist)
 		{
 			//Not needed
 		}

@@ -12,7 +12,7 @@ namespace BeatSaberCinema.Patches
 	{
 		public static Color BaseColor;
 
-		public static LightIdColorPair[]? LightIdColorPairs;
+		public static NativeMenuLightPair[]? LightIdColorPairs;
 		//public static MenuLightsPresetSO MenuLightsPreset = null!;
 		//public static MenuLightsManager LightManager = null!;
 

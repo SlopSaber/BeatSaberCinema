@@ -564,7 +564,7 @@ namespace BeatSaberCinema
 			var revision = _selectionRevision;
 			try
 			{
-				var coverSprite = await level.previewMediaData.GetCoverSpriteAsync();
+				var coverSprite = await Legato.Beatmaps.LevelCover.Load(level);
 				if (CanUpdateUI && revision == _selectionRevision && ReferenceEquals(level, _currentLevel) && _videoThumnnail != null)
 				{
 					_videoThumnnail.sprite = coverSprite;
@@ -827,7 +827,7 @@ namespace BeatSaberCinema
 			using var request = UnityWebRequestTexture.GetTexture($"https://i.ytimg.com/vi/{result.ID}/mqdefault.jpg");
 			yield return request.SendWebRequest();
 			if (!CanUpdateUI) yield break;
-			if (request.result != UnityWebRequest.Result.ConnectionError && request.result != UnityWebRequest.Result.ProtocolError)
+			if (!Legato.Unity.WebRequestCompatibility.IsConnectionError(request) && !Legato.Unity.WebRequestCompatibility.IsProtocolError(request))
 			{
 				var tex = ((DownloadHandlerTexture) request.downloadHandler).texture;
 				item.Icon = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.one * 0.5f, 100, 1);
