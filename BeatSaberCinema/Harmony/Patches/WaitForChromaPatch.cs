@@ -15,10 +15,12 @@ namespace BeatSaberCinema.Patches
 		[UsedImplicitly]
 		private static void Prefix(LightSwitchEventEffect __instance)
 		{
-			CoroutineStarter.Instance.StartCoroutine(WaitThenStart());
+			var playback = PlaybackController.Instance;
+			if (playback == null || playback.VideoConfig == null) return;
+			CoroutineStarter.Instance.StartCoroutine(WaitThenStart(playback));
 		}
 
-		private static IEnumerator WaitThenStart()
+		private static IEnumerator WaitThenStart(PlaybackController playback)
 		{
 			//Have to wait two frames, since Chroma waits for one and we have to make sure we run after Chroma without directly interacting with it.
 			//Chroma probably waits a frame to make sure the lights are all registered before accessing the LightManager.
@@ -30,7 +32,8 @@ namespace BeatSaberCinema.Patches
 			//TODO Find a better way to implement this. The problematic coroutine in CustomPlatforms is CustomFloorPlugin.EnvironmentHider+<InternalHideObjectsForPlatform>
 			yield return new WaitForSeconds(InstalledMods.CustomPlatforms ? 0.75f : 0.05f);
 
-			EnvironmentController.ModifyGameScene(PlaybackController.Instance.VideoConfig);
+			if (playback == null || PlaybackController.Instance != playback) yield break;
+			EnvironmentController.ModifyGameScene(playback.VideoConfig);
 		}
 	}
 }
