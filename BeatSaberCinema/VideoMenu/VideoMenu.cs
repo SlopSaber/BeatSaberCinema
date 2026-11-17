@@ -22,6 +22,7 @@ namespace BeatSaberCinema
 {
 	public class VideoMenu
 	{
+		private static GameplaySetup? _registeredSetup;
 		[UIObject("root-object")] private readonly GameObject _root = null!;
 		[UIComponent("no-video-bg")] private readonly RectTransform _noVideoViewRect = null!;
 		[UIComponent("video-details")] private readonly RectTransform _videoDetailsViewRect = null!;
@@ -176,7 +177,9 @@ namespace BeatSaberCinema
 			}
 
 			Log.Debug("Adding tab");
-			GameplaySetup.Instance.AddTab("Cinema", "BeatSaberCinema.VideoMenu.Views.video-menu.bsml", Instance, MenuType.All);
+			var setup = GameplaySetup.Instance;
+			setup.AddTab("Cinema", "BeatSaberCinema.VideoMenu.Views.video-menu.bsml", Instance, MenuType.All);
+			_registeredSetup = setup;
 		}
 
 		public static void RemoveTab()
@@ -185,7 +188,8 @@ namespace BeatSaberCinema
 			var previous = Instance;
 			Instance = null;
 			previous?.Retire();
-			GameplaySetup.Instance.RemoveTab("Cinema");
+			_registeredSetup?.RemoveTab("Cinema");
+			_registeredSetup = null;
 		}
 
 		private void Retire()
