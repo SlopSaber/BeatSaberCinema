@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -12,13 +13,24 @@ namespace BeatSaberCinema.Patches
 	// ReSharper disable once InconsistentNaming
 	internal static class StandardLevelScenesTransitionSetupDataInit
 	{
-		private static MethodInfo TargetMethod() => AccessTools.DeclaredMethod(typeof(StandardLevelScenesTransitionSetupData), nameof(StandardLevelScenesTransitionSetupData.Init));
+		private static IEnumerable<MethodBase> TargetMethods() =>
+			AccessTools.GetDeclaredMethods(typeof(StandardLevelScenesTransitionSetupData))
+				.Where(method => method.Name == nameof(StandardLevelScenesTransitionSetupData.Init)
+					&& method.GetParameters().Any(parameter => parameter.Name == "overrideEnvironmentSettings"
+						&& parameter.ParameterType == typeof(OverrideEnvironmentSettings)));
 
 		[UsedImplicitly]
-		public static void Prefix(BeatmapLevel __2, BeatmapKey __1, ref OverrideEnvironmentSettings overrideEnvironmentSettings)
+		private static void Prefix(
+#if BEAT_SABER_1_29_0
+			BeatmapLevel previewBeatmapLevel, BeatmapKey difficultyBeatmap, ref OverrideEnvironmentSettings overrideEnvironmentSettings) =>
+			Apply(previewBeatmapLevel, difficultyBeatmap, ref overrideEnvironmentSettings);
+#else
+			BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ref OverrideEnvironmentSettings overrideEnvironmentSettings) =>
+			Apply(beatmapLevel, beatmapKey, ref overrideEnvironmentSettings);
+#endif
+
+		internal static void Apply(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ref OverrideEnvironmentSettings overrideEnvironmentSettings)
 		{
-			var beatmapLevel = __2;
-            var beatmapKey = __1;
 			//Wrap all of it in try/catch so an exception would not prevent the player from playing songs
 			try
 			{
@@ -145,15 +157,24 @@ namespace BeatSaberCinema.Patches
 	// ReSharper disable once InconsistentNaming
 	internal static class MissionLevelScenesTransitionSetupDataInit
 	{
-		private static MethodInfo TargetMethod() => AccessTools.DeclaredMethod(typeof(MissionLevelScenesTransitionSetupData), nameof(MissionLevelScenesTransitionSetupData.Init));
+		private static IEnumerable<MethodBase> TargetMethods() =>
+			AccessTools.GetDeclaredMethods(typeof(MissionLevelScenesTransitionSetupData))
+				.Where(method => method.Name == nameof(MissionLevelScenesTransitionSetupData.Init));
 
 		[UsedImplicitly]
-		private static void Prefix(BeatmapLevel __2, BeatmapKey __1)
+		private static void Prefix(
+#if BEAT_SABER_1_29_0
+			BeatmapLevel previewBeatmapLevel, BeatmapKey difficultyBeatmap) => Prepare(previewBeatmapLevel, difficultyBeatmap);
+#else
+			BeatmapLevel beatmapLevel, BeatmapKey beatmapKey) => Prepare(beatmapLevel, beatmapKey);
+#endif
+
+		private static void Prepare(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey)
 		{
 			try
 			{
 				var overrideSettings = new OverrideEnvironmentSettings();
-				StandardLevelScenesTransitionSetupDataInit.Prefix(__2, __1, ref overrideSettings);
+				StandardLevelScenesTransitionSetupDataInit.Apply(beatmapLevel, beatmapKey, ref overrideSettings);
 			}
 			catch (Exception e)
 			{

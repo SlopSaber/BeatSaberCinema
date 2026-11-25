@@ -218,6 +218,7 @@
 	</ItemGroup>
 
   <PropertyGroup>
+    <GameVersion Condition="'$(GameVersion)' == '' AND '$(LegatoTargetVersion)' != ''">$(LegatoTargetVersion)</GameVersion>
     <GameVersion Condition="'$(GameVersion)' == ''">1.46.0</GameVersion>
     <LegatoSourceVersion>1.45.3</LegatoSourceVersion>
     <LegatoTargetVersion Condition="'$(LegatoTargetVersion)' == ''">$(GameVersion)</LegatoTargetVersion>
@@ -234,7 +235,7 @@
     <LegatoJsonLayoutTarget>BSIPA_ResolveLayoutReferences</LegatoJsonLayoutTarget>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LegatoBS" Version="0.1.2-local.304" PrivateAssets="all" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.47" PrivateAssets="all" />
   </ItemGroup>
   <PropertyGroup>
     <LegatoEnableNativeTypeAliases>true</LegatoEnableNativeTypeAliases>

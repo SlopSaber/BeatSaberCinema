@@ -104,7 +104,7 @@ Shader "VideoShader"
         Pass
         {
             Name "Bloom"
-            Tags { "LightMode"="CinemaBloom" }
+            Tags { "LightMode"="Meta" }
             Blend One One
             ZTest Always
             HLSLPROGRAM
