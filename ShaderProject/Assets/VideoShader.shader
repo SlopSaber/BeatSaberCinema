@@ -27,11 +27,11 @@ Shader "VideoShader"
 
         HLSLINCLUDE
         // Explicit variants keep XR paths in standalone shader AssetBundles.
-        #if defined(CINEMA_STEREO_INSTANCING)
+        #if defined(CINEMA_STEREO_INSTANCING) && !defined(STEREO_INSTANCING_ON)
             #define STEREO_INSTANCING_ON
-        #elif defined(CINEMA_STEREO_MULTIVIEW)
+        #elif defined(CINEMA_STEREO_MULTIVIEW) && !defined(STEREO_MULTIVIEW_ON)
             #define STEREO_MULTIVIEW_ON
-        #elif defined(CINEMA_STEREO_DOUBLE_WIDE)
+        #elif defined(CINEMA_STEREO_DOUBLE_WIDE) && !defined(UNITY_SINGLE_PASS_STEREO)
             #define UNITY_SINGLE_PASS_STEREO
         #endif
         #include "UnityCG.cginc"
@@ -101,10 +101,11 @@ Shader "VideoShader"
             #pragma multi_compile _ CINEMA_STEREO_INSTANCING CINEMA_STEREO_MULTIVIEW CINEMA_STEREO_DOUBLE_WIDE
             ENDHLSL
         }
+        // LEGATO_URP_PASS_BEGIN
         Pass
         {
             Name "Bloom"
-            Tags { "LightMode"="Meta" }
+            Tags { "LightMode"="CinemaBloom" }
             Blend One One
             ZTest Always
             HLSLPROGRAM
@@ -113,5 +114,6 @@ Shader "VideoShader"
             #pragma fragment FragBloom
             ENDHLSL
         }
+        // LEGATO_URP_PASS_END
     }
 }

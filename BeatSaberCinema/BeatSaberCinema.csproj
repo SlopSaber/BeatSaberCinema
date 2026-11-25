@@ -235,7 +235,7 @@
     <LegatoJsonLayoutTarget>BSIPA_ResolveLayoutReferences</LegatoJsonLayoutTarget>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.47" PrivateAssets="all" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.48" PrivateAssets="all" />
   </ItemGroup>
   <PropertyGroup>
     <LegatoEnableNativeTypeAliases>true</LegatoEnableNativeTypeAliases>

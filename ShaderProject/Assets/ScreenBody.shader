@@ -15,11 +15,11 @@ Shader "Cinema/ScreenBody"
             #pragma fragment Frag
             #pragma multi_compile_instancing
             #pragma multi_compile _ CINEMA_STEREO_INSTANCING CINEMA_STEREO_MULTIVIEW CINEMA_STEREO_DOUBLE_WIDE
-            #if defined(CINEMA_STEREO_INSTANCING)
+            #if defined(CINEMA_STEREO_INSTANCING) && !defined(STEREO_INSTANCING_ON)
                 #define STEREO_INSTANCING_ON
-            #elif defined(CINEMA_STEREO_MULTIVIEW)
+            #elif defined(CINEMA_STEREO_MULTIVIEW) && !defined(STEREO_MULTIVIEW_ON)
                 #define STEREO_MULTIVIEW_ON
-            #elif defined(CINEMA_STEREO_DOUBLE_WIDE)
+            #elif defined(CINEMA_STEREO_DOUBLE_WIDE) && !defined(UNITY_SINGLE_PASS_STEREO)
                 #define UNITY_SINGLE_PASS_STEREO
             #endif
             #include "UnityCG.cginc"
