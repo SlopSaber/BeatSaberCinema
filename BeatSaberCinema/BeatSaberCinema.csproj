@@ -45,11 +45,11 @@
 			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\BeatmapCore.dll</HintPath>
 			<Private>False</Private>
 		</Reference>
-		<Reference Include="BeatSaber.Settings">
+		<Reference Include="BeatSaber.Settings" Condition="Exists('$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.Settings.dll')">
 			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.Settings.dll</HintPath>
 			<Private>False</Private>
 		</Reference>
-		<Reference Include="BeatSaber.ViewSystem">
+		<Reference Include="BeatSaber.ViewSystem" Condition="Exists('$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.ViewSystem.dll')">
 			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.ViewSystem.dll</HintPath>
 			<Private>False</Private>
 		</Reference>
@@ -120,7 +120,7 @@
 			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\MediaLoader.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
-		<Reference Include="MenuLightPreset">
+		<Reference Include="MenuLightPreset" Condition="Exists('$(GameDirectory)\Beat Saber_Data\Managed\MenuLightPreset.dll')">
 			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\MenuLightPreset.dll</HintPath>
 			<Private>False</Private>
 		</Reference>
@@ -135,14 +135,16 @@
 		<Reference Include="SongCore">
 			<HintPath>$(GameDirectory)\Plugins\SongCore.dll</HintPath>
 		</Reference>
-		<Reference Include="Unity.RenderPipelines.Core.Runtime" Private="false">
+		<Reference Include="Unity.RenderPipelines.Core.Runtime" Private="false" Condition="Exists('$(GameDirectory)\Beat Saber_Data\Managed\Unity.RenderPipelines.Core.Runtime.dll')">
 			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\Unity.RenderPipelines.Core.Runtime.dll</HintPath>
 		</Reference>
-		<Reference Include="BeatSaber.GameSettings" Publicize="true" Private="false">
-<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.GameSettings.dll</HintPath>
-</Reference>
-<Reference Include="BeatSaber.Multiplayer.Core" Private="false"><HintPath>$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.Multiplayer.Core.dll</HintPath></Reference>
-<Reference Include="System" />
+		<Reference Include="BeatSaber.GameSettings" Publicize="true" Private="false" Condition="Exists('$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.GameSettings.dll')">
+			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.GameSettings.dll</HintPath>
+		</Reference>
+		<Reference Include="BeatSaber.Multiplayer.Core" Private="false" Condition="Exists('$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.Multiplayer.Core.dll')">
+			<HintPath>$(GameDirectory)\Beat Saber_Data\Managed\BeatSaber.Multiplayer.Core.dll</HintPath>
+		</Reference>
+		<Reference Include="System" />
 		<Reference Include="System.Core" />
 		<Reference Include="System.Data" />
 		<Reference Include="System.Numerics" />
