@@ -21,7 +21,10 @@ namespace BeatSaberCinema.Patches
 
 		[UsedImplicitly]
 		private static void Prefix(
-#if BEAT_SABER_1_29_0
+#if LEGATO_BEFORE_MULTIPLAYER
+			BeatmapKey difficultyBeatmap, ref OverrideEnvironmentSettings overrideEnvironmentSettings) =>
+			Apply(difficultyBeatmap.level, difficultyBeatmap, ref overrideEnvironmentSettings);
+#elif BEAT_SABER_1_29_0
 			BeatmapLevel previewBeatmapLevel, BeatmapKey difficultyBeatmap, ref OverrideEnvironmentSettings overrideEnvironmentSettings) =>
 			Apply(previewBeatmapLevel, difficultyBeatmap, ref overrideEnvironmentSettings);
 #else
@@ -163,12 +166,16 @@ namespace BeatSaberCinema.Patches
 
 		[UsedImplicitly]
 		private static void Prefix(
-#if BEAT_SABER_1_29_0
+#if LEGATO_BEFORE_MULTIPLAYER
+			BeatmapKey difficultyBeatmap, ref OverrideEnvironmentSettings overrideEnvironmentSettings) =>
+			StandardLevelScenesTransitionSetupDataInit.Apply(difficultyBeatmap.level, difficultyBeatmap, ref overrideEnvironmentSettings);
+#elif BEAT_SABER_1_29_0
 			BeatmapLevel previewBeatmapLevel, BeatmapKey difficultyBeatmap) => Prepare(previewBeatmapLevel, difficultyBeatmap);
 #else
 			BeatmapLevel beatmapLevel, BeatmapKey beatmapKey) => Prepare(beatmapLevel, beatmapKey);
 #endif
 
+#if !LEGATO_BEFORE_MULTIPLAYER
 		private static void Prepare(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey)
 		{
 			try
@@ -181,5 +188,6 @@ namespace BeatSaberCinema.Patches
 				Log.Warn(e);
 			}
 		}
+#endif
 	}
 }

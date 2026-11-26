@@ -14,7 +14,9 @@ namespace BeatSaberCinema
 
 		private void Awake()
 		{
+#if !LEGATO_BEFORE_MULTIPLAYER
 			_executionTimeType = ExecutionTimeType.BeforeBlur;
+#endif
 			_renderer = GetComponent<Renderer>();
 			UpdateMesh();
 		}

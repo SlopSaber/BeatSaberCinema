@@ -35,6 +35,7 @@ namespace BeatSaberCinema.Patches
 		}
 	}
 
+#if !LEGATO_BEFORE_MULTIPLAYER
 	[HarmonyPatch(typeof(LobbySetupViewController), nameof(LobbySetupViewController.DidActivate))]
 	public class MultiplayerMenuSelectionResetPatch
 	{
@@ -44,4 +45,5 @@ namespace BeatSaberCinema.Patches
 			Events.SetSelectedLevel(null);
 		}
 	}
+#endif
 }

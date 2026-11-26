@@ -1,4 +1,7 @@
 using System;
+#if LEGATO_BEFORE_MULTIPLAYER
+using LightWithIdMonoBehaviour = global::LightWithId;
+#endif
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -271,6 +274,7 @@ namespace BeatSaberCinema
 					}
 					break;
 				}
+#if !LEGATO_BEFORE_MULTIPLAYER
 				case "BTSEnvironment":
 				{
 					var centerLight = EnvironmentObjects.LastOrDefault(x => x.name == "MagicDoorSprite" && x.activeInHierarchy);
@@ -341,6 +345,7 @@ namespace BeatSaberCinema
 					}
 					break;
 				}
+#endif
 				case "OriginsEnvironment":
 				{
 					var spectrograms = EnvironmentObjects.Where(x => x.name == "Spectrogram" && x.activeInHierarchy);

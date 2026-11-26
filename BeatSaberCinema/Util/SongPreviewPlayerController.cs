@@ -7,7 +7,11 @@ namespace BeatSaberCinema
 	{
 		public static SongPreviewPlayer? SongPreviewPlayer;
 		private static AudioSource? _activeAudioSource;
+#if LEGATO_BEFORE_MULTIPLAYER
+		internal static AudioSource[]? AudioSourceControllers;
+#else
 		public static SongPreviewPlayer.AudioSourceVolumeController[]? AudioSourceControllers;
+#endif
 		private static int _channelCount;
 		private static int _activeChannel;
 		private static AudioClip? _currentAudioClip;
@@ -17,7 +21,11 @@ namespace BeatSaberCinema
 			SongPreviewPlayer = Legato.Unity.ObjectDiscovery.FindLoaded<SongPreviewPlayer>().LastOrDefault();
 		}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+		internal static void SetFields(AudioSource[] audioSourceControllers, int channelCount, int activeChannel,
+#else
 		public static void SetFields(SongPreviewPlayer.AudioSourceVolumeController[] audioSourceControllers, int channelCount, int activeChannel,
+#endif
 				AudioClip? audioClip, float startTime, float timeToDefault, bool isDefault)
 		{
 			AudioSourceControllers = audioSourceControllers;
@@ -47,13 +55,21 @@ namespace BeatSaberCinema
 				return;
 			}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+			if (_currentAudioClip.name == "LevelCleared")
+#else
 			if (_currentAudioClip.name == "LevelCleared" || _currentAudioClip.name.EndsWith(".egg"))
+#endif
 			{
 				//Prevents preview from playing when new highscore is reached
 				isDefault = true;
 			}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+			_activeAudioSource = AudioSourceControllers[_activeChannel];
+#else
 			_activeAudioSource = AudioSourceControllers[_activeChannel].audioSource;
+#endif
 			Log.Debug($"SongPreviewPatch -- channel {_activeChannel} -- startTime {startTime} -- timeRemaining {timeToDefault} -- audioclip {_currentAudioClip.name}");
 			if (PlaybackController.Instance != null)
 			{

@@ -3,7 +3,7 @@ using BeatSaberMarkupLanguage;
 using BS_Utils.Utilities;
 using IPA;
 using IPA.Config.Stores;
-using IPA.Logging;
+using Logger = IPA.Logging.Logger;
 using IPA.Utilities;
 using JetBrains.Annotations;
 using SongCore;
@@ -17,6 +17,12 @@ namespace BeatSaberCinema
 	[UsedImplicitly]
 	public class Plugin
 	{
+		private static string MenuSceneName =>
+#if LEGATO_BEFORE_MULTIPLAYER
+			"MainMenu";
+#else
+			BS_Utils.SceneNames.Menu;
+#endif
 		internal const string CAPABILITY = "Cinema";
 		private HarmonyPatchController? _harmonyPatchController;
 		private static bool _enabled;
@@ -70,7 +76,7 @@ namespace BeatSaberCinema
 		internal static void TryRestoreMenu()
 		{
 			if (!_enabled || VideoMenu.Instance != null || PlaybackController.Instance == null || !PlaybackController.Instance.IsInMenu ||
-				SceneManager.GetActiveScene().name != BS_Utils.SceneNames.Menu) return;
+				SceneManager.GetActiveScene().name != MenuSceneName) return;
 			var container = BeatSaberUI.DiContainer;
 			if (container == null || container.IsInstalling) return;
 			var menu = container.TryResolve<MainFlowCoordinator>();
@@ -80,7 +86,11 @@ namespace BeatSaberCinema
 			var detail = container.TryResolve<StandardLevelDetailViewController>();
 			if (detail != null && detail.isActiveAndEnabled && detail.isActivated && detail.gameObject.scene.IsValid() && detail.gameObject.scene.isLoaded)
 			{
+#if LEGATO_BEFORE_MULTIPLAYER
+				VideoMenu.Instance?.HandleDidSelectLevel(detail._previewBeatmapLevel);
+#else
 				VideoMenu.Instance?.HandleDidSelectLevel(detail.beatmapLevel);
+#endif
 			}
 		}
 

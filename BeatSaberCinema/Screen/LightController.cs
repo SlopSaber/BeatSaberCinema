@@ -7,6 +7,9 @@ using BS_Utils.Utilities;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Video;
+#if LEGATO_BEFORE_MULTIPLAYER
+using MaterialLightWithId = global::LightWithId;
+#endif
 
 namespace BeatSaberCinema
 {
@@ -168,7 +171,9 @@ namespace BeatSaberCinema
 			_lightGameObject.transform.eulerAngles = euler;
 
 			_light = _lightGameObject.AddComponent<DirectionalLight>();
+#if !LEGATO_BEFORE_MULTIPLAYER
 			_light.radius = LIGHT_RADIUS;
+#endif
 			_light.intensity = DIRECTIONAL_LIGHT_INTENSITY_MENU;
 			_light.color = Color.black;
 		}

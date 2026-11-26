@@ -55,7 +55,11 @@ namespace BeatSaberCinema.Patches
 				}
 
 				Log.Info("Cinema requirement not met for "+Legato.UI.LevelDetailAccess.Level(view).songName);
+#if LEGATO_BEFORE_MULTIPLAYER
+				view._playButton.interactable = false;
+#else
 				view._actionButton.interactable = false;
+#endif
 				view._practiceButton.interactable = false;
 			}
 			catch (Exception e)

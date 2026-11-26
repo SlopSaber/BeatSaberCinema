@@ -1,5 +1,7 @@
 using System;
+#if !LEGATO_BEFORE_MULTIPLAYER
 using BeatmapEditor3D.DataModels;
+#endif
 
 // ReSharper disable EventNeverSubscribedTo.Global
 
@@ -61,10 +63,15 @@ namespace BeatSaberCinema
 			LevelSelected?.InvokeSafe(new LevelSelectedArgs(level), nameof(LevelSelected));
 		}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+		internal static void SetSelectedEditorProject(string originalPath) =>
+			LevelSelected?.InvokeSafe(new LevelSelectedArgs(null, originalPath), nameof(LevelSelected));
+#else
 		internal static void SetSelectedLevel(BeatmapDataModel? beatmapData, string originalPath)
 		{
 			LevelSelected?.InvokeSafe(new LevelSelectedArgs(null, beatmapData, originalPath), nameof(LevelSelected));
 		}
+#endif
 
 		internal static void SetExtraSongData(SongCore.Data.SongData? songData, SongCore.Data.SongData.DifficultyData? selectedDifficultyData)
 		{

@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+#if !LEGATO_BEFORE_MULTIPLAYER
 using BeatmapEditor3D.DataModels;
+#endif
 using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Components;
@@ -298,7 +300,7 @@ namespace BeatSaberCinema
 				case DownloadState.DownloadingAudio:
 					_deleteVideoButtonText.SetText("Cancel");
 					_previewButton.interactable = false;
-					_deleteVideoButton.transform.Find("Underline").gameObject.GetComponent<Image>().color = Color.grey;
+					SetButtonUnderline(_deleteVideoButton, Color.grey);
 					break;
 				case DownloadState.NotDownloaded:
 				case DownloadState.Cancelled:
@@ -311,15 +313,21 @@ namespace BeatSaberCinema
 						_deleteVideoButton.interactable = true;
 					}
 
-					_deleteVideoButton.transform.Find("Underline").gameObject.GetComponent<Image>().color = underlineColor;
+					SetButtonUnderline(_deleteVideoButton, underlineColor);
 					_previewButton.interactable = false;
 					break;
 				default:
 					_deleteVideoButtonText.SetText("Delete Video");
-					_deleteVideoButton.transform.Find("Underline").gameObject.GetComponent<Image>().color = Color.grey;
+					SetButtonUnderline(_deleteVideoButton, Color.grey);
 					_previewButton.interactable = state;
 					break;
 			}
+		}
+
+		private static void SetButtonUnderline(Button button, Color color)
+		{
+			var underline = button.transform.Find("Underline")?.GetComponent<Image>();
+			if (underline != null) underline.color = color;
 		}
 
 		private async void CheckEntitlementAndEnableSearch(BeatmapLevel level)
@@ -591,7 +599,11 @@ namespace BeatSaberCinema
 			HandleDidSelectLevel(level);
 		}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+		private void HandleDidSelectEditorBeatmap(string originalPath)
+#else
 		public void HandleDidSelectEditorBeatmap(BeatmapDataModel beatmapData, string originalPath)
+#endif
 		{
 			if (!IsCurrentOwner)
 			{
@@ -604,7 +616,11 @@ namespace BeatSaberCinema
 				VideoLoader.SaveVideoConfig(_currentVideo);
 			}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+			_currentVideo = VideoLoader.GetConfigForEditorLevel(originalPath);
+#else
 			_currentVideo = VideoLoader.GetConfigForEditorLevel(beatmapData, originalPath);
+#endif
 			VideoLoader.SetupFileSystemWatcher(originalPath);
 			PlaybackController.Instance.SetSelectedLevel(null, _currentVideo);
 		}
@@ -691,11 +707,19 @@ namespace BeatSaberCinema
 			var levelSelectedArgs = _pendingSelection;
 			_pendingSelection = null;
 
+#if LEGATO_BEFORE_MULTIPLAYER
+			if (levelSelectedArgs.OriginalPath is string projectPath)
+			{
+				HandleDidSelectEditorBeatmap(projectPath);
+				return;
+			}
+#else
 			if (levelSelectedArgs.BeatmapData != null)
 			{
 				HandleDidSelectEditorBeatmap(levelSelectedArgs.BeatmapData, levelSelectedArgs.OriginalPath!);
 				return;
 			}
+#endif
 
 			HandleDidSelectLevel(levelSelectedArgs.BeatmapLevel);
 		}
@@ -794,7 +818,12 @@ namespace BeatSaberCinema
 			}
 
 			OnQueryAction(_searchText);
+#if LEGATO_BEFORE_MULTIPLAYER
+			if (_customListTableData.TableView.numberOfCells > 0)
+				_customListTableData.TableView.ScrollToCellWithIdx(0, TableViewScroller.ScrollPositionType.Beginning, false);
+#else
 			_customListTableData.TableView.ScrollToCellWithIdx(0, TableView.ScrollPositionType.Beginning, false);
+#endif
 			_customListTableData.TableView.ClearSelection();
 		}
 
@@ -842,10 +871,14 @@ namespace BeatSaberCinema
 			}
 
 			_customListTableData.Data.Add(item);
+#if LEGATO_BEFORE_MULTIPLAYER
+			_customListTableData.TableView.ReloadData();
+#else
 			_customListTableData.TableView.ReloadDataKeepingPosition();
+#endif
 
 			_downloadButton.interactable = (_selectedCell != -1);
-			_downloadButton.transform.Find("Underline").gameObject.GetComponent<Image>().color = Color.green;
+			SetButtonUnderline(_downloadButton, Color.green);
 			_searchResultsLoadingText.gameObject.SetActive(false);
 		}
 
@@ -1031,7 +1064,7 @@ namespace BeatSaberCinema
 			}
 
 			_downloadButton.interactable = false;
-			_downloadButton.transform.Find("Underline").gameObject.GetComponent<Image>().color = Color.grey;
+			SetButtonUnderline(_downloadButton, Color.grey);
 			_selectedCell = -1;
 			_searchResults.Clear();
 			_bsmlParserParams.EmitEvent("hide-keyboard");

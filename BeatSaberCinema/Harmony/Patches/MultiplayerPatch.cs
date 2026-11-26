@@ -1,3 +1,4 @@
+#if !LEGATO_BEFORE_MULTIPLAYER
 ﻿using HarmonyLib;
 using JetBrains.Annotations;
 
@@ -55,3 +56,4 @@ namespace BeatSaberCinema.Patches
 		}
 	}
 }
+#endif

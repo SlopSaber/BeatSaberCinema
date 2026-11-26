@@ -237,14 +237,15 @@
     <LegatoJsonLayoutTarget>BSIPA_ResolveLayoutReferences</LegatoJsonLayoutTarget>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.48" PrivateAssets="all" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.48" PrivateAssets="all" Condition="'$(LegatoTargetVersion)' != '1.11.1'" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.177" PrivateAssets="all" Condition="'$(LegatoTargetVersion)' == '1.11.1'" />
   </ItemGroup>
   <PropertyGroup>
     <LegatoEnableNativeTypeAliases>true</LegatoEnableNativeTypeAliases>
     <LegatoEnableNativeBeatmapAliases>true</LegatoEnableNativeBeatmapAliases>
   </PropertyGroup>
   <PropertyGroup>
-    <LegatoEnableEditorAccess>true</LegatoEnableEditorAccess>
+    <LegatoEnableEditorAccess Condition="'$(LegatoTargetVersion)' != '1.11.1'">true</LegatoEnableEditorAccess>
     <LegatoEnableViewLifecycle>true</LegatoEnableViewLifecycle>
     <LegatoEnableLevelDetailAccess>true</LegatoEnableLevelDetailAccess>
     <LegatoEnableAudioSettings>true</LegatoEnableAudioSettings>

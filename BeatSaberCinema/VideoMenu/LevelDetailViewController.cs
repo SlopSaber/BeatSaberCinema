@@ -42,17 +42,34 @@ namespace BeatSaberCinema
 				return;
 			}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+			var playContainer = levelDetail.Find("PlayContainer");
+			var difficulty = playContainer?.Find("BeatmapDifficultySegmentedControl") as RectTransform;
+			var playButtons = playContainer?.Find("PlayButtons") as RectTransform;
+			if (difficulty == null || playButtons == null)
+			{
+				_standardLevelDetailViewController = null;
+				return;
+			}
+			Legato.Presentation.BsmlParser.Instance.Parse(Utilities.GetResourceContent(Assembly.GetExecutingAssembly(), "BeatSaberCinema.VideoMenu.Views.level-detail.bsml"), playContainer!.gameObject, this);
+			var row = _root.GetComponent<RectTransform>();
+			row.anchorMin = new Vector2(0, 1);
+			row.anchorMax = new Vector2(1, 1);
+			row.offsetMin = new Vector2(difficulty.offsetMin.x, playButtons.offsetMax.y + 1f);
+			row.offsetMax = new Vector2(difficulty.offsetMax.x, difficulty.offsetMin.y - 1f);
+#else
 			Legato.Presentation.BsmlParser.Instance.Parse(Utilities.GetResourceContent(Assembly.GetExecutingAssembly(), "BeatSaberCinema.VideoMenu.Views.level-detail.bsml"), levelDetail.gameObject, this);
+#endif
 			SetActive(false);
 
+			_buttonUnderline = _button.transform.Find("Underline")?.GetComponent<Image>();
 
-			_buttonUnderline = _button.transform.Find("Underline").gameObject.GetComponent<Image>();
-
+#if !LEGATO_BEFORE_MULTIPLAYER
 			//Clone background from level difficulty selection
 			var beatmapDifficulty = levelDetail.Find("BeatmapDifficulty");
 			var beatmapCharacteristic = levelDetail.Find("BeatmapCharacteristic");
 			var actionButtons = levelDetail.Find("ActionButtons");
-			var levelDetailBackground = beatmapDifficulty.Find("BG");
+			var levelDetailBackground = beatmapDifficulty?.Find("BG");
 			if (beatmapDifficulty == null || beatmapCharacteristic == null || actionButtons == null || levelDetailBackground == null)
 			{
 				_standardLevelDetailViewController = null;
@@ -78,6 +95,7 @@ namespace BeatSaberCinema
 			rectTransform.offsetMax = offsetMax;
 
 			Object.Instantiate(levelDetailBackground, _root.transform);
+#endif
 		}
 
 		public void SetActive(bool active) {
@@ -101,7 +119,7 @@ namespace BeatSaberCinema
 			_label.color = textColor ?? Color.white;
 			_button.gameObject.SetActive(button != null);
 			_buttonText.text = button ?? "";
-			_buttonUnderline!.color = underlineColor ?? Color.clear;
+			if (_buttonUnderline != null) _buttonUnderline.color = underlineColor ?? Color.clear;
 		}
 
 		[UIAction("level-detail-button-action")]

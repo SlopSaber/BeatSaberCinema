@@ -462,7 +462,11 @@ namespace BeatSaberCinema
 						previewPlayer == null || previewPlayer != SongPreviewPlayerController.SongPreviewPlayer) return;
 					if (audioClip != null)
 					{
+#if LEGATO_BEFORE_MULTIPLAYER
+						previewPlayer.CrossfadeTo(audioClip, startTime, Mathf.Max(0, audioClip.length - startTime));
+#else
 						previewPlayer.CrossfadeTo(audioClip, -5f, startTime, level.songDuration, null);
+#endif
 					}
 					else
 					{
@@ -544,8 +548,15 @@ namespace BeatSaberCinema
 
 		private void InitializeMenuSettings()
 		{
+#if LEGATO_BEFORE_MULTIPLAYER
+			_settingsManager ??= Plugin.menuContainer.TryResolve<NativeAudioSettings>()
+				?? Legato.Unity.ObjectDiscovery.FindLoaded<NativeAudioSettings>().FirstOrDefault();
+			if (_settingsManager != null)
+				VideoPlayer.VolumeScale = Legato.Audio.AudioSettingsAccess.Volume(_settingsManager);
+#else
 			_settingsManager ??= Plugin.menuContainer.Resolve<NativeAudioSettings>();
 			VideoPlayer.VolumeScale = Legato.Audio.AudioSettingsAccess.Volume(_settingsManager);
+#endif
 			VideoPlayer.screenController.OnGameSceneLoadedFresh();
 		}
 
@@ -678,6 +689,18 @@ namespace BeatSaberCinema
 
 			VideoPlayer.UpdateScreenContent();
 		}
+
+#if LEGATO_BEFORE_MULTIPLAYER
+		internal void StartEditorPlayback(AudioSource source)
+		{
+			if (!CanPlay || VideoConfig?.IsPlayable != true || !source.isPlaying) return;
+			_activeScene = Scene.SoloGameplay;
+			_activeAudioSource = source;
+			VideoPlayer.SetPlacement(Placement.CreatePlacementForConfig(VideoConfig, _activeScene, VideoPlayer.GetVideoAspectRatio()));
+			VideoPlayer.Mute();
+			PlayVideo(source.time);
+		}
+#endif
 
 		public void SetSelectedLevel(BeatmapLevel? level, VideoConfig? config)
 		{
@@ -814,7 +837,11 @@ namespace BeatSaberCinema
 
 			if (!Util.IsInEditor())
 			{
+#if LEGATO_BEFORE_MULTIPLAYER
+				if (!BS_Utils.Plugin.LevelData.IsSet)
+#else
 				if (BS_Utils.Plugin.LevelData.Mode == Mode.None)
+#endif
 				{
 					Log.Debug("Level mode is None");
 					return;
@@ -888,12 +915,17 @@ namespace BeatSaberCinema
 				{
 					if (Util.IsInEditor() && SceneManager.GetActiveScene().name != "GameCore")
 					{
+#if LEGATO_BEFORE_MULTIPLAYER
+						_activeAudioSource = Legato.Unity.ObjectDiscovery.FindLoaded<BeatmapEditor.BeatmapEditorSongController>()
+							.FirstOrDefault()?._audioSource;
+#else
 						var songPreviewPlayer = Plugin.gameCoreContainer.Resolve<SongPreviewPlayer>();
 						if (songPreviewPlayer._audioSourceControllers.Any())
 						{
 							_activeAudioSource = songPreviewPlayer._audioSourceControllers.First().audioSource;
 							Log.Debug("Got ATSC from SongPreviewPlayer");
 						}
+#endif
 					}
 					else
 					{
@@ -979,7 +1011,11 @@ namespace BeatSaberCinema
 				{
 					foreach (var sourceVolumeController in SongPreviewPlayerController.AudioSourceControllers)
 					{
+#if LEGATO_BEFORE_MULTIPLAYER
+						sourceVolumeController.panStereo = pan;
+#else
 						sourceVolumeController.audioSource.panStereo = pan;
+#endif
 					}
 				}
 				else

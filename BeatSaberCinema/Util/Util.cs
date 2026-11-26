@@ -102,7 +102,11 @@ namespace BeatSaberCinema
 
 		public static bool IsMultiplayer()
 		{
+#if LEGATO_BEFORE_MULTIPLAYER
+			return false;
+#else
 			return MultiplayerPatch.IsMultiplayer;
+#endif
 		}
 
 		public static bool IsInEditor()
@@ -111,7 +115,11 @@ namespace BeatSaberCinema
 			for (var i = 0; i < SceneManager.sceneCount; i++)
 			{
 				var sceneName = SceneManager.GetSceneAt(i).name;
+#if LEGATO_BEFORE_MULTIPLAYER
+				if (sceneName != "BeatmapEditor")
+#else
 				if (sceneName != "BeatmapLevelEditorWorldUi" && sceneName != "BeatmapEditor3D")
+#endif
 				{
 					continue;
 				}

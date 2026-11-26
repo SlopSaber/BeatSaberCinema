@@ -9,7 +9,9 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+#if !LEGATO_BEFORE_MULTIPLAYER
 using BeatmapEditor3D.DataModels;
+#endif
 using IPA.Utilities.Async;
 using Newtonsoft.Json;
 using SongCore;
@@ -62,6 +64,7 @@ namespace BeatSaberCinema
 			}
 		}
 
+#if !LEGATO_BEFORE_MULTIPLAYER
 		private static AudioClipAsyncLoader AudioClipAsyncLoader
 		{
 			get
@@ -76,6 +79,7 @@ namespace BeatSaberCinema
 		}
 
 		private static AudioClipAsyncLoader? _audioClipAsyncLoader;
+#endif
 
 		public static void Init()
 		{
@@ -271,6 +275,10 @@ namespace BeatSaberCinema
 			return level.GetType() == typeof(BeatmapLevelSO);
 		}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+		public static async Task<AudioClip?> GetAudioClipForLevel(BeatmapLevel level) =>
+			await Legato.Beatmaps.LevelMedia.PreviewAudio(BeatmapLevelsModel, level, CancellationToken.None);
+#else
 		public static async Task<AudioClip?> GetAudioClipForLevel(BeatmapLevel level)
 		{
 			if (!IsDlcSong(level))
@@ -299,12 +307,18 @@ namespace BeatSaberCinema
 			return await loaderTask;
 		}
 
+#endif
+
 		public static async Task<EntitlementStatus> GetEntitlementForLevel(BeatmapLevel level)
 		{
 			return await BeatmapLevelsEntitlementModel.GetLevelEntitlementStatusAsync(level.levelID, CancellationToken.None);
 		}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+		public static VideoConfig? GetConfigForEditorLevel(string originalPath)
+#else
 		public static VideoConfig? GetConfigForEditorLevel(BeatmapDataModel _, string originalPath)
+#endif
 		{
 			if (!Directory.Exists(originalPath))
 			{

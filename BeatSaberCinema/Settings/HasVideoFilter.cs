@@ -21,7 +21,11 @@ namespace BeatSaberCinema
 			return Task.CompletedTask;
 		}
 
+#if LEGATO_BEFORE_MULTIPLAYER
+		public void ContextSwitch(LevelCategory levelCategory, IBeatmapLevelPack? playlist)
+#else
 		public void ContextSwitch(SelectLevelCategoryViewController.LevelCategory levelCategory, NativeSongPack? playlist)
+#endif
 		{
 			//Not needed
 		}

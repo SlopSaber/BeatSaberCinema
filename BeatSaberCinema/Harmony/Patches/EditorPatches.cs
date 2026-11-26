@@ -1,3 +1,4 @@
+#if !LEGATO_BEFORE_MULTIPLAYER
 ﻿using System.IO;
 using BeatmapEditor3D;
 using BeatmapEditor3D.BpmEditor.Commands;
@@ -93,3 +94,4 @@ namespace BeatSaberCinema.Patches
 		}
 	}
 }
+#endif

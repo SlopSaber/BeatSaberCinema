@@ -1,4 +1,10 @@
-﻿using BeatmapEditor3D;
+﻿#if LEGATO_BEFORE_MULTIPLAYER
+using GameplayCoreInstaller = global::GameplayCoreSceneSetup;
+using EditorInstaller = global::BeatmapEditor.EditorInstaller;
+#else
+using BeatmapEditor3D;
+using EditorInstaller = BeatmapEditor3D.BeatmapEditorGameplayInstaller;
+#endif
 using HarmonyLib;
 using JetBrains.Annotations;
 
@@ -30,11 +36,11 @@ namespace BeatSaberCinema.Patches
 		}
 	}
 
-	[HarmonyPatch(typeof(BeatmapEditorGameplayInstaller), nameof(BeatmapEditorGameplayInstaller.InstallBindings))]
+	[HarmonyPatch(typeof(EditorInstaller), nameof(EditorInstaller.InstallBindings))]
 	public class EditorContainerPatch
 	{
 		[UsedImplicitly]
-		private static void Prefix(BeatmapEditorGameplayInstaller __instance)
+		private static void Prefix(EditorInstaller __instance)
 		{
 			var container = __instance.Container;
 
