@@ -17,12 +17,7 @@ namespace BeatSaberCinema
 	[UsedImplicitly]
 	public class Plugin
 	{
-		private static string MenuSceneName =>
-#if LEGATO_BEFORE_MULTIPLAYER
-			"MainMenu";
-#else
-			BS_Utils.SceneNames.Menu;
-#endif
+		private static string MenuSceneName => BS_Utils.SceneNames.Menu;
 		internal const string CAPABILITY = "Cinema";
 		private HarmonyPatchController? _harmonyPatchController;
 		private static bool _enabled;

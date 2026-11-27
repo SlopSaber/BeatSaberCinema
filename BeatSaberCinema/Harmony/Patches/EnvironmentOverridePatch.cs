@@ -37,7 +37,9 @@ namespace BeatSaberCinema.Patches
 			//Wrap all of it in try/catch so an exception would not prevent the player from playing songs
 			try
 			{
-				PlaybackController.Instance.SceneTransitionInitCalled();
+				var playback = PlaybackController.Instance;
+				if (playback == null) return;
+				playback.SceneTransitionInitCalled();
 				VideoMenu.Instance?.SetSelectedLevel(beatmapLevel);
 
 				if (!SettingsStore.Instance.PluginEnabled || SettingsStore.Instance.ForceDisableEnvironmentOverrides)
@@ -46,7 +48,7 @@ namespace BeatSaberCinema.Patches
 					return;
 				}
 
-				var video = PlaybackController.Instance.VideoConfig;
+				var video = playback.VideoConfig;
 				if (video == null || (!video.IsPlayable && video.forceEnvironmentModifications != true))
 				{
 					Log.Debug($"No video or not playable, DownloadState: {video?.DownloadState}");
