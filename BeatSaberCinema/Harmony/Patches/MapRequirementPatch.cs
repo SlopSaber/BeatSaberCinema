@@ -24,7 +24,7 @@ namespace BeatSaberCinema.Patches
             if (view == null) return;
 			try
 			{
-				if (PlaybackController.Instance.VideoConfig == null)
+				if (PlaybackController.Instance?.VideoConfig == null)
 				{
 					return;
 				}
