@@ -7,13 +7,14 @@ namespace BeatSaberCinema
 	{
 		private Renderer _renderer = null!;
 		private Mesh _mesh = null!;
-		private readonly MaterialPropertyBlock _properties = new MaterialPropertyBlock();
+		private MaterialPropertyBlock _properties = null!;
 		private static readonly int BloomStrength = Shader.PropertyToID("_BloomStrength");
 		private float? _bloomIntensityConfigSetting;
 		private Vector2 _screenDimensions = Vector2.one;
 
 		private void Awake()
 		{
+			_properties = new MaterialPropertyBlock();
 #if !LEGATO_BEFORE_MULTIPLAYER
 			_executionTimeType = ExecutionTimeType.BeforeBlur;
 #endif
